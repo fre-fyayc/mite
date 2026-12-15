@@ -173,7 +173,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
 
     private func workdayHeader(config: AppConfig, now: Date) -> String {
         guard let workday else { return "Working time" }
-        var clock = formatDuration(workday.elapsed(at: now))
+        let counted = workday.counted(at: now, lunchBreak: config.lunchBreak)
+        var clock = formatDuration(counted)
         if let standard = config.standardMinutes, standard > 0 {
             clock += " of \(WorkdayMath.formatTarget(standard))"
         }
@@ -182,19 +183,23 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
             parts.append(phrase)
         }
         parts.append(clock)
+        let lunch = Int(WorkdayMath.lunchDeduction(elapsed: workday.elapsed(at: now), enabled: config.lunchBreak) / 60)
+        if lunch > 0 {
+            parts.append("\(lunch) min lunch deducted")
+        }
         switch workday.phase {
         case .paused where !WorkdayMath.isPast(workday, now: now):
             parts.append("paused")
         case .stopped where workday.dayFinished:
             parts.append("day finished")
         case .stopped where WorkdayMath.stoppedAtLimit(workday):
-            parts.append("stopped at \(WorkdayMath.formatTarget(Int(WorkdayMath.maximumDuration / 60)))")
+            parts.append("stopped at \(WorkdayMath.formatTarget(Int(counted / 60)))")
         case .stopped:
             parts.append("stopped")
         case .running, .paused:
             break
         }
-        if WorkdayMath.isOvertime(elapsed: workday.elapsed(at: now), standardMinutes: config.standardMinutes) {
+        if WorkdayMath.isOvertime(elapsed: counted, standardMinutes: config.standardMinutes) {
             parts.append("overtime")
         }
         return parts.joined(separator: " · ")
@@ -303,6 +308,12 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
         rounding.state = roundingEnabled ? .on : .off
         menu.addItem(rounding)
 
+        let lunch = NSMenuItem(title: "Deduct 30 min lunch break", action: #selector(toggleLunchBreak), keyEquivalent: "")
+        lunch.target = self
+        lunch.state = ((try? FavoritesStore.load())?.lunchBreak ?? false) ? .on : .off
+        lunch.toolTip = "Leaves 30 minutes out of working time after 6 hours. Project time in mite is not changed."
+        menu.addItem(lunch)
+
         let reminder = NSMenuItem(title: "Remind me to start working time", action: #selector(toggleStartReminder), keyEquivalent: "")
         reminder.target = self
         reminder.state = ((try? FavoritesStore.load())?.startReminder ?? true) ? .on : .off
@@ -373,6 +384,17 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
                 }
             }
             try FavoritesStore.save(config)
+        } catch {
+            presentError(error)
+        }
+    }
+
+    @objc private func toggleLunchBreak() {
+        do {
+            var config = try FavoritesStore.load()
+            config.lunchBreak.toggle()
+            try FavoritesStore.save(config)
+            updateStatusItem()
         } catch {
             presentError(error)
         }
@@ -818,7 +840,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
         let includeTracker = workday.day == today
         let entries = entriesForDifference(now: now)
         let gap = WorkdayMath.gapMinutes(
-            elapsed: workday.elapsed(at: now),
+            elapsed: workday.counted(at: now, lunchBreak: config.lunchBreak),
             bookedMinutes: WorkdayMath.bookedMinutes(entries: entries, tracker: includeTracker ? tracker : nil, now: now)
         )
         guard gap > 0 else { return }
@@ -921,7 +943,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
         } else {
             booked = WorkdayMath.bookedMinutes(entries: entries, tracker: includeTracker ? tracker : nil, now: now)
         }
-        return WorkdayMath.gapMinutes(elapsed: workday.elapsed(at: now), bookedMinutes: booked)
+        let lunchBreak = (try? FavoritesStore.load())?.lunchBreak ?? false
+        return WorkdayMath.gapMinutes(elapsed: workday.counted(at: now, lunchBreak: lunchBreak), bookedMinutes: booked)
     }
 
     /// Tells the Stop warning what happens to project time.
@@ -1143,10 +1166,11 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
 
         let now = Date()
         let config = (try? FavoritesStore.load()) ?? .empty
-        let workdayText = workday.map { formatDuration($0.elapsed(at: now)) }
+        let counted = workday?.counted(at: now, lunchBreak: config.lunchBreak)
+        let workdayText = counted.map { formatDuration($0) }
         let projectText = tracker.map { formatElapsed(since: $0.since, now: now) }
-        let overtime = workday.map {
-            WorkdayMath.isOvertime(elapsed: $0.elapsed(at: now), standardMinutes: config.standardMinutes)
+        let overtime = counted.map {
+            WorkdayMath.isOvertime(elapsed: $0, standardMinutes: config.standardMinutes)
         } ?? false
 
         if overtime, let workdayText {

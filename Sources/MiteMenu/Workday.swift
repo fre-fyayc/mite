@@ -32,6 +32,12 @@ struct Workday: Equatable {
         return max(0, accumulated + running)
     }
 
+    /// Elapsed time that counts as working time. With the lunch break on, 30 minutes are left out after 6 hours.
+    func counted(at now: Date, lunchBreak: Bool) -> TimeInterval {
+        let elapsed = elapsed(at: now)
+        return elapsed - WorkdayMath.lunchDeduction(elapsed: elapsed, enabled: lunchBreak)
+    }
+
     func pausing(at now: Date) -> Workday {
         guard phase == .running else { return self }
         var copy = self
@@ -78,6 +84,16 @@ enum WorkdayMath {
 
     /// A forgotten clock stops after 10 hours and 45 minutes.
     static let maximumDuration: TimeInterval = (10 * 60 + 45) * 60
+
+    /// The automatic lunch break is taken out once the clock passes 6 hours.
+    static let lunchThreshold: TimeInterval = 6 * 3600
+    static let lunchDuration: TimeInterval = 30 * 60
+
+    /// Time left out for lunch. It grows with the clock after 6 hours, so counted time waits at 6:00 for half an hour and never jumps back. Manual pauses are not credited.
+    static func lunchDeduction(elapsed: TimeInterval, enabled: Bool) -> TimeInterval {
+        guard enabled else { return 0 }
+        return min(lunchDuration, max(0, elapsed - lunchThreshold))
+    }
 
     static func dayString(from date: Date, calendar: Calendar = .current) -> String {
         DayFormatter.withFormatter(for: calendar) { $0.string(from: date) }

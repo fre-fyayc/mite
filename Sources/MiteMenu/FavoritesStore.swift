@@ -16,6 +16,8 @@ struct AppConfig: Codable, Equatable {
     var startReminder = true
     /// The reminder counts from the screen unlock instead of opening the lid or waking the Mac.
     var reminderFromUnlock = false
+    /// Leave 30 minutes out of working time for lunch once the day passes 6 hours.
+    var lunchBreak = false
     /// Daily target for the working-time clock. The menu bar turns red after this many minutes.
     var standardMinutes: Int?
     /// Pair that receives the unbooked difference. Both ids are set together.
@@ -31,6 +33,7 @@ struct AppConfig: Codable, Equatable {
         roundUpOff: Bool = false,
         startReminder: Bool = true,
         reminderFromUnlock: Bool = false,
+        lunchBreak: Bool = false,
         standardMinutes: Int? = nil,
         differenceProjectId: Int? = nil,
         differenceServiceId: Int? = nil
@@ -41,6 +44,7 @@ struct AppConfig: Codable, Equatable {
         self.roundUpOff = roundUpOff
         self.startReminder = startReminder
         self.reminderFromUnlock = reminderFromUnlock
+        self.lunchBreak = lunchBreak
         self.standardMinutes = standardMinutes
         self.differenceProjectId = differenceProjectId
         self.differenceServiceId = differenceServiceId
@@ -54,6 +58,7 @@ struct AppConfig: Codable, Equatable {
         roundUpOff = try container.decodeIfPresent(Bool.self, forKey: .roundUpOff) ?? false
         startReminder = try container.decodeIfPresent(Bool.self, forKey: .startReminder) ?? true
         reminderFromUnlock = try container.decodeIfPresent(Bool.self, forKey: .reminderFromUnlock) ?? false
+        lunchBreak = try container.decodeIfPresent(Bool.self, forKey: .lunchBreak) ?? false
         standardMinutes = nil
         differenceProjectId = nil
         differenceServiceId = nil
@@ -237,6 +242,9 @@ enum FavoritesStore {
         }
         if config.reminderFromUnlock {
             object["reminderFromUnlock"] = true
+        }
+        if config.lunchBreak {
+            object["lunchBreak"] = true
         }
         if let standardMinutes = config.standardMinutes, standardMinutes > 0 {
             object["standardMinutes"] = standardMinutes

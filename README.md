@@ -2,7 +2,7 @@
 
 A small macOS menu-bar timer for [mite](https://mite.de). It replaces the part of mite.nano that does not fit this workflow: a short list of customer-or-project plus service pairs, then a ticket or note, then the timer starts.
 
-Version 0.4.
+Version 0.6.
 
 ## Quick start
 
@@ -18,10 +18,18 @@ Version 0.4.
 1. **Log on.** On a weekday, mite menu asks whether to start working time. Choose **Start**. You can also choose **Start working time** from the menu.
 2. **Start a task.** Click the timer icon and pick a pair. Type a ticket id or a short note and press Return. The project timer runs in mite.
 3. **Switch tasks.** Pick another pair. The running task pauses on its own.
-4. **Take a break.** Choose **Pause working time**. The project timer pauses with it. Choose **Resume working time** to continue both.
+4. **Take a break.** Choose **Pause working time**. The project timer pauses with it. Choose **Resume working time** to continue both. For lunch, you can turn on **Deduct 30 min lunch break** once and let the clock run.
 5. **Continue a task.** Choose it under **Today**. It keeps its note.
 6. **Finish a task.** Choose **Finish**. The whole entry is rounded up to the next 15 minutes.
 7. **End the day.** Choose **Stop working time**. If the clock is ahead of the booked time, choose **Stop and add N min** to book the difference.
+
+## What's new in 0.6
+
+**Lunch break.** Turn on **Deduct 30 min lunch break** once, and 30 minutes are left out of working time each day that passes 6 hours. The clock can run through lunch. Entries in mite are not changed.
+
+## What's new in 0.5
+
+**One pause for both timers.** Pausing, resuming, or stopping working time does the same to the project timer. A morning reminder offers to start working time, and rounding is a menu switch.
 
 ## What's new in 0.4
 
@@ -132,6 +140,8 @@ A pair whose project or service is no longer active is shown as unavailable.
 The project timer tracks one mite entry. Working time is the whole day. It does not round.
 
 **Start working time** begins the day. **Pause working time** is a break. A running project timer pauses with it, without rounding. **Resume working time** continues a pause and starts that project timer again, unless another timer was started during the break or the entry was locked or deleted. **Stop working time** asks first. Stop ends the day. It also ends project work: a running project timer is finished like **Finish**, and an entry paused with working time is rounded the same way. Without rounding, the timer just stops. The time already counted stays on the clock, and that day cannot be resumed. When the clock is at least one minute ahead of the minutes already booked, and a pair is chosen for the difference, the warning also offers **Stop and add N min**. That writes the exact gap to the pair and clears the clock. If booked time is already at least the clock, the warning is only Stop. If the write fails, the clock stays so the difference can be added from the menu. The clock is the time of day. It keeps running while the Mac is idle, asleep, or shut down, and while this app is not open. Closing the notebook sleeps the Mac. The closed time is counted when it wakes. Quit does not end the day, so choose Stop when the day is done. After 10 hours and 45 minutes the clock stops at that time, and later time is left out, including time the Mac spent asleep. The menu then says stopped at 10:45. Resume on the same day continues past that limit, until you choose Stop. The time already counted is kept.
+
+**Deduct 30 min lunch break** is a menu switch, off by default. When it is on, 30 minutes are left out of working time each day that passes 6 hours, so the clock can run through lunch. The time waits at 6:00 for half an hour and then continues: 8:30 on the clock counts as 8:00. Pauses you take yourself are not credited, so they come off in addition. The daily target, overtime, and the difference use the shorter time. Entries in mite are not changed, so a project timer that runs through lunch keeps those minutes. The 10:45 limit still applies to the full clock, which then shows 10:15. The switch applies to the clock on screen right away, including a stopped day. It writes `"lunchBreak": true`.
 
 The menu bar shows this time in front of the project timer. Choose **Daily hours…** and enter a target, for example `8` or `7:30`. After that long, the time turns red.
 

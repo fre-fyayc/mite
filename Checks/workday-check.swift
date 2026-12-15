@@ -136,6 +136,29 @@ private func gapUsesWholeMinutes() {
     checkEqual(WorkdayMath.gapMinutes(elapsed: 30 * 60, bookedMinutes: 45), 0, "booked ahead")
 }
 
+private func lunchBreakIsLeftOutAfterSixHours() {
+    let start = date(2026, 11, 10, 8, 0)
+    let clock = Workday.started(now: start, calendar: calendar)
+    func counted(_ minutes: Double, lunch: Bool = true) -> TimeInterval {
+        clock.counted(at: start.addingTimeInterval(minutes * 60), lunchBreak: lunch) / 60
+    }
+    checkClose(counted(359), 359, "before 6 hours nothing is deducted")
+    checkClose(counted(360), 360, "at 6 hours nothing is deducted")
+    checkClose(counted(375), 360, "counted time waits at 6 hours")
+    checkClose(counted(390), 360, "the full break is deducted at 6:30")
+    checkClose(counted(510), 480, "8:30 counts as 8 hours")
+    checkClose(counted(510, lunch: false), 510, "switch off counts everything")
+    let paused = clock.pausing(at: start.addingTimeInterval(4 * 3600)).resuming(at: start.addingTimeInterval(5 * 3600))
+    checkClose(paused.counted(at: start.addingTimeInterval(9.5 * 3600), lunchBreak: true), 8 * 3600, "a manual pause does not replace the lunch break")
+}
+
+private func lunchBreakSetting() throws {
+    let off = try JSONDecoder().decode(AppConfig.self, from: Data(#"{"account":"acme","pairs":[]}"#.utf8))
+    check(!off.lunchBreak, "lunch break is off by default")
+    let on = try JSONDecoder().decode(AppConfig.self, from: Data(#"{"account":"acme","pairs":[],"lunchBreak":true}"#.utf8))
+    check(on.lunchBreak, "lunch break is read from the config")
+}
+
 private func overtimeStartsAtTheDailyTarget() {
     check(!WorkdayMath.isOvertime(elapsed: 8 * 3600 - 1, standardMinutes: 480), "before target")
     check(WorkdayMath.isOvertime(elapsed: 8 * 3600, standardMinutes: 480), "at target")
@@ -269,6 +292,7 @@ struct WorkdayCheck {
         sameDayIsLeftRunning()
         gapUsesWholeMinutes()
         overtimeStartsAtTheDailyTarget()
+        lunchBreakIsLeftOutAfterSixHours()
         bookedMinutesIncludeTheLiveRunOnce()
         bookedMinutesDoNotAddTimeAlreadyStored()
         differenceEntryMatchesTheWorkingTimeNote()
@@ -279,6 +303,7 @@ struct WorkdayCheck {
             try clockFileRoundTrip()
             try pausedProjectIsKeptUntilResume()
             try configKeepsWorkingTimeKeys()
+            try lunchBreakSetting()
         } catch {
             failures.append(error.localizedDescription)
         }

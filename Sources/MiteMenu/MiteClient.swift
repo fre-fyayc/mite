@@ -286,7 +286,7 @@ struct MiteClient {
         request.cachePolicy = .reloadIgnoringLocalCacheData
         request.setValue(apiKey, forHTTPHeaderField: "X-MiteApiKey")
         request.setValue("application/json", forHTTPHeaderField: "Accept")
-        request.setValue("mite-menu/0.4 (macOS menu bar)", forHTTPHeaderField: "User-Agent")
+        request.setValue("mite-menu/0.6 (macOS menu bar)", forHTTPHeaderField: "User-Agent")
         if let body {
             request.httpBody = body
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
