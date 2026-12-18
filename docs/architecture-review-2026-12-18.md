@@ -114,3 +114,22 @@ Plan: one commit, after the first two cards (they remove several of the call sit
 
 **Tracking change runner** first: it is mechanical, removes the most duplicated code, and makes the second card
 smaller. Then **Day entries and the difference**, which brings the last untested rules under the check script.
+
+## Outcome
+
+Both Strong cards are done, one step per commit. `main.swift` went from 1,242 to 1,099 lines.
+
+1. `MiteClient.finish(_:roundUpTo:)`. The finish-or-pause choice now lives in one place.
+2. `performTrackingChange`. Start, resume, pause, finish, and pause working time use it.
+3. Resume and finish of the project timer use it too. One change: resuming the timer paused with working time
+   reloads today's entries after the resume, not before it.
+4. `DayEntries` replaces the four `today*` fields.
+5. `DayEntries` replaces the four `past*` fields.
+6. `WorkdayDifference` is added, with checks for today and past days, loading, after-finish rounding, and lunch.
+7. The menu, Stop dialog, and booking use `WorkdayDifference`. Four controller helpers are gone.
+
+Proof: `Checks/workday-check.swift` printed `ok` before step 1 and after every step, with two new check groups.
+A clean `swift build` has no warnings. I didn't do a manual run against mite.
+
+`writeDifference` still has its own async tail, because it may reload an earlier day. The **Morning reminder** and
+**Config read every second** cards are still open.

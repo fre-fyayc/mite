@@ -1,0 +1,50 @@
+# Architecture
+
+mite menu is one SwiftPM executable target (`MiteMenu`) built on AppKit. There is no SwiftUI and no Xcode project.
+
+## Layers
+
+Dependencies point down only.
+
+```text
+main.swift (AppController)  menu, status item, dialogs, timers, async orchestration
+SettingsWindow.swift        settings window
+NotePrompt.swift            note dialog
+        │
+        ▼
+WorkdayDifference.swift     DayEntries, WorkdayDifference: unbooked time from plain values
+Workday.swift               Workday clock value, WorkdayMath rules, WorkdayFile, WorkdayStore
+FavoritesStore.swift        AppConfig and its JSON file
+MiteClient.swift            mite HTTP API, TrackerSnapshot, TodayEntry, MinuteRounding
+Keychain.swift              API key
+```
+
+Everything below the line is Foundation only and compiles without AppKit. `Checks/workday-check.swift` compiles
+those files on their own with `swiftc` (see the first line of the file) and checks the rules. Run it after every
+change to them.
+
+## Rules
+
+- **Rules live in values, not in the controller.** Working-time and difference rules are pure functions or values
+  in `Workday.swift` and `WorkdayDifference.swift` that take `now` and a `Calendar`. `AppController` collects the
+  current state, asks those values, and renders the answer. New rules go in that layer, with a check.
+- **One path for changes to mite.** Every action that changes the project timer runs through
+  `AppController.performTrackingChange`. It sets the busy state, runs the change, reloads today's entries, shows the
+  timer the change returns, and handles errors. `writeDifference` is the one exception, because it may reload an
+  earlier day instead of today.
+- **Epochs guard async results.** `trackerEpoch`, `todayEpoch`, and `pastEpoch` count requests. A result whose epoch
+  is stale is dropped.
+- **Loaded lists know their day.** `DayEntries` holds the entries, the day they belong to, and the loading state.
+  `todayList` is today's list, `pastList` the earlier day's list while an old clock is on screen.
+
+## Storage
+
+- `~/.config/mite-menu/config.json` (`FavoritesStore`): account, pairs, settings.
+- `workday.json` next to it (`WorkdayStore`): the working-time clock, written atomically.
+- Keychain: the API key.
+- `UserDefaults`: first log-on of the day and the morning reminder's handled day.
+
+## Seams
+
+None with two adapters yet. `MiteClient` is a concrete type. Add a transport protocol when a check needs recorded
+responses.
