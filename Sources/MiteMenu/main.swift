@@ -723,42 +723,24 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
             runningId: difference.liveTracker?.entryId
         )
         let day = workday.day
-        beginTrackingChange()
-        Task {
-            do {
-                if let existing {
-                    try await client.saveMinutes(entryId: existing.id, minutes: existing.minutes + gap)
-                } else {
-                    try await client.addSettledTime(
-                        projectId: pair.projectId,
-                        serviceId: pair.serviceId,
-                        minutes: gap,
-                        note: WorkdayMath.differenceNote,
-                        day: day
-                    )
-                }
-                if day == WorkdayMath.dayString(from: Date()) {
-                    let todayEntries = try? await client.today()
-                    DispatchQueue.main.async {
-                        if let todayEntries { self.applyToday(todayEntries, day: day) }
-                        if thenClear, self.workday?.day == day { self.clearWorkday() }
-                        self.isBusy = false
-                        self.updateStatusItem()
-                    }
-                } else {
-                    let loaded = try? await client.entries(on: day)
-                    DispatchQueue.main.async {
-                        if let loaded, self.workday?.day == day {
-                            self.pastList.apply(loaded, day: day)
-                        }
-                        if thenClear, self.workday?.day == day { self.clearWorkday() }
-                        self.isBusy = false
-                        self.updateStatusItem()
-                    }
-                }
-            } catch {
-                self.failTracking(error, title: "Couldn’t add the difference in mite")
+        // The difference does not touch the project timer, so the one on screen stays.
+        let running = tracker
+        let clear: (() -> Void)? = thenClear ? { [weak self] in
+            if self?.workday?.day == day { self?.clearWorkday() }
+        } : nil
+        performTrackingChange(client, failure: "Couldn’t add the difference in mite", reloading: day, then: clear) { client in
+            if let existing {
+                try await client.saveMinutes(entryId: existing.id, minutes: existing.minutes + gap)
+            } else {
+                try await client.addSettledTime(
+                    projectId: pair.projectId,
+                    serviceId: pair.serviceId,
+                    minutes: gap,
+                    note: WorkdayMath.differenceNote,
+                    day: day
+                )
             }
+            return running
         }
     }
 
@@ -943,11 +925,13 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
     }
 
     /// Runs one change against mite. The menu shows busy until it ends, then today's entries reload and the timer shown is the one `body` returns.
+    /// `reloading` names an earlier day whose entries reload instead of today's.
     /// `failure` titles the alert when the change fails. With `requireToday`, a failed reload counts as a failed change. `then` runs after a successful change.
     private func performTrackingChange(
         _ client: MiteClient,
         failure: String,
         requireToday: Bool = false,
+        reloading reloadDay: String? = nil,
         then after: (() -> Void)? = nil,
         _ body: @escaping (MiteClient) async throws -> TrackerSnapshot?
     ) {
@@ -955,10 +939,19 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
         Task {
             do {
                 let snapshot = try await body(client)
-                let day = WorkdayMath.dayString(from: Date())
-                let today: [TodayEntry]? = requireToday ? try await client.today() : try? await client.today()
+                let today = WorkdayMath.dayString(from: Date())
+                let day = reloadDay ?? today
+                let isToday = day == today
+                let load = { isToday ? try await client.today() : try await client.entries(on: day) }
+                let entries: [TodayEntry]? = requireToday ? try await load() : try? await load()
                 DispatchQueue.main.async {
-                    if let today { self.applyToday(today, day: day) }
+                    if let entries {
+                        if isToday {
+                            self.applyToday(entries, day: day)
+                        } else if self.workday?.day == day {
+                            self.pastList.apply(entries, day: day)
+                        }
+                    }
                     self.tracker = snapshot
                     self.isBusy = false
                     self.updateStatusItem()
