@@ -79,6 +79,14 @@ swift run
 
 Leave that terminal open. Quit from the menu.
 
+## Download
+
+Get **Mite-Menu-<version>.zip** from the [latest release](https://github.com/fre-fyayc/mite/releases/latest), double-click it, and move **Mite Menu** to Applications. The app is not notarized by Apple, so the first start is blocked: open **System Settings → Privacy & Security** and choose **Open Anyway** next to the message about Mite Menu. Needs macOS 14 or later on Apple silicon.
+
+To build it yourself instead, follow the next section.
+
+To publish a release: raise the number in `VERSION`, add a "What's new in" section to this README, commit and push, then run `tools/release.sh`.
+
 ## Install the app
 
 Do this once, and again after you download a newer version. Afterward the timer starts like any other Mac app, and the Terminal window can be closed.
