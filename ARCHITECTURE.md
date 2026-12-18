@@ -8,7 +8,9 @@ Dependencies point down only.
 
 ```text
 main.swift (AppController)  menu, status item, dialogs, timers, async orchestration
-SettingsWindow.swift        settings window
+MainMenu.swift              main menu (Edit shortcuts reach text fields only through it)
+SettingsWindow.swift        Settings window, one toolbar tab per SettingsPane
+ConnectionPane.swift, PairsPane.swift, WorkingTimePane.swift   the tabs; changes apply at once
 NotePrompt.swift            note dialog
         │
         ▼
@@ -36,6 +38,10 @@ change to them.
   is stale is dropped.
 - **Loaded lists know their day.** `DayEntries` holds the entries, the day they belong to, and the loading state.
   `todayList` is today's list, `pastList` the earlier day's list while an old clock is on screen.
+
+## Review aids
+
+`MiteMenu --snapshot-settings <folder>` writes every Settings tab in light and dark as PNG and quits.
 
 ## Storage
 
