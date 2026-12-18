@@ -105,15 +105,12 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
         let connected = !config.account.isEmpty && keyIsStored
         addWorkday(config: config, connected: connected)
         if let tracker {
-            if !tracker.headline.isEmpty {
-                menu.addItem(disabled(tracker.headline))
-            }
-            if !tracker.note.isEmpty {
-                menu.addItem(disabled(tracker.note))
-            }
+            menu.addItem(.sectionHeader(title: "Project Timer"))
+            var details = [tracker.note]
             if tracker.minutesAlready > 0 {
-                menu.addItem(disabled("\(tracker.minutesAlready) min already saved"))
+                details.append("\(tracker.minutesAlready) min already saved")
             }
+            menu.addItem(info(tracker.headline.isEmpty ? "Untitled" : tracker.headline, subtitle: details))
             if let increment = config.activeRoundUpMinutes {
                 menu.addItem(action("Pause", #selector(pauseTimer)))
                 menu.addItem(action(finishTitle(for: tracker, increment: increment), #selector(finishTimer)))
@@ -123,15 +120,19 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
             menu.addItem(.separator())
         }
 
+        menu.addItem(.sectionHeader(title: "Pairs"))
         if config.pairs.isEmpty {
             menu.addItem(connected
                 ? action("Add a Pair…", #selector(showPairsSettings))
                 : action("Connect…", #selector(showConnectionSettings)))
         } else {
-            for pair in config.pairs {
+            for (index, pair) in config.pairs.enumerated() {
                 let title = menuTitle(for: pair)
                 let available = isPairAvailable(pair)
-                let item = NSMenuItem(title: available ? title : "\(title) (unavailable)", action: #selector(startPair(_:)), keyEquivalent: "")
+                // While the menu is open, 1 to 9 start the first nine pairs.
+                let key = index < 9 ? String(index + 1) : ""
+                let item = NSMenuItem(title: available ? title : "\(title) (unavailable)", action: #selector(startPair(_:)), keyEquivalent: key)
+                item.keyEquivalentModifierMask = []
                 item.target = self
                 item.representedObject = PairBox(pair)
                 item.isEnabled = !isBusy && available
@@ -150,7 +151,11 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
 
     private func addWorkday(config: AppConfig, connected: Bool) {
         let now = Date()
-        menu.addItem(disabled(workdayHeader(config: config, now: now)))
+        menu.addItem(.sectionHeader(title: "Working Time"))
+        if workday != nil {
+            let parts = workdayParts(config: config, now: now)
+            menu.addItem(info(parts.clock, subtitle: parts.state))
+        }
         if let workday, WorkdayMath.isPast(workday, now: now), workday.phase != .running {
             menu.addItem(action("Start Working Time", #selector(startWorkday)))
         } else {
@@ -173,18 +178,25 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
         menu.addItem(.separator())
     }
 
+    /// One line for the menu-bar tooltip.
     private func workdayHeader(config: AppConfig, now: Date) -> String {
-        guard let workday else { return "Working time" }
+        guard workday != nil else { return "Working time" }
+        let parts = workdayParts(config: config, now: now)
+        return (["Working time", parts.clock] + parts.state).joined(separator: " · ")
+    }
+
+    /// The working-time clock, such as "7:12:05 of 8:00", and the words about its state.
+    private func workdayParts(config: AppConfig, now: Date) -> (clock: String, state: [String]) {
+        guard let workday else { return ("", []) }
         let counted = workday.counted(at: now, lunchBreak: config.lunchBreak)
         var clock = formatDuration(counted)
         if let standard = config.standardMinutes, standard > 0 {
             clock += " of \(WorkdayMath.formatTarget(standard))"
         }
-        var parts = ["Working time"]
+        var parts: [String] = []
         if let phrase = WorkdayMath.dayPhrase(for: workday.day, now: now) {
             parts.append(phrase)
         }
-        parts.append(clock)
         let lunch = Int(WorkdayMath.lunchDeduction(elapsed: workday.elapsed(at: now), enabled: config.lunchBreak) / 60)
         if lunch > 0 {
             parts.append("\(lunch) min lunch deducted")
@@ -204,7 +216,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
         if WorkdayMath.isOvertime(elapsed: counted, standardMinutes: config.standardMinutes) {
             parts.append("overtime")
         }
-        return parts.joined(separator: " · ")
+        return (clock, parts)
     }
 
     private func addDifference(config: AppConfig, connected: Bool, now: Date) {
@@ -234,7 +246,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
     }
 
     private func addToday(except runningId: Int?) {
-        menu.addItem(disabled("Today"))
+        menu.addItem(.sectionHeader(title: "Today"))
         guard todayIsCurrent(now: Date()) else {
             menu.addItem(disabled(todayList.error ?? "Loading today…"))
             return
@@ -245,7 +257,13 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
             return
         }
         for entry in rows {
-            let item = NSMenuItem(title: todayTitle(for: entry), action: #selector(resumeEntry(_:)), keyEquivalent: "")
+            let item = NSMenuItem(title: "", action: #selector(resumeEntry(_:)), keyEquivalent: "")
+            setTitle(of: item, entry.headline.isEmpty ? "Untitled" : entry.headline,
+                     subtitle: [clipped(entry.note, limit: 42), "\(entry.minutes) min"])
+            if entry.locked {
+                item.image = NSImage(systemSymbolName: "lock", accessibilityDescription: "Locked")
+                item.toolTip = "This entry is locked in mite and cannot be continued."
+            }
             item.target = self
             item.representedObject = EntryBox(entry)
             item.isEnabled = !isBusy && !entry.locked
@@ -264,14 +282,6 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
         let minutes = MinuteRounding.ceil(already: tracker.minutesAlready, since: tracker.since, increment: increment)
         guard minutes > 0 else { return "Finish" }
         return "Finish · \(minutes) min"
-    }
-
-    private func todayTitle(for entry: TodayEntry) -> String {
-        let name = entry.headline.isEmpty ? "Untitled" : entry.headline
-        let note = clipped(entry.note, limit: 42)
-        let time = "\(entry.minutes) min"
-        let title = note.isEmpty ? "\(name) · \(time)" : "\(name) · \(note) · \(time)"
-        return entry.locked ? "\(title) (locked)" : title
     }
 
     private func clipped(_ text: String, limit: Int) -> String {
@@ -306,6 +316,26 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
         let projectOk = projects.contains { $0.id == pair.projectId }
         let serviceOk = services.contains { $0.id == pair.serviceId }
         return projectOk && serviceOk
+    }
+
+    /// A line that shows state, such as the working-time clock. It looks enabled, so the most important line in the
+    /// menu is not the dimmest, but choosing it does nothing.
+    private func info(_ title: String, subtitle: [String]) -> NSMenuItem {
+        let item = NSMenuItem(title: "", action: nil, keyEquivalent: "")
+        setTitle(of: item, title, subtitle: subtitle)
+        item.isEnabled = true
+        return item
+    }
+
+    /// Puts the details under the title on macOS 14.4 and later, and after it on earlier versions.
+    private func setTitle(of item: NSMenuItem, _ title: String, subtitle parts: [String]) {
+        let details = parts.filter { !$0.isEmpty }.joined(separator: " · ")
+        if #available(macOS 14.4, *) {
+            item.title = title
+            item.subtitle = details.isEmpty ? nil : details
+        } else {
+            item.title = details.isEmpty ? title : "\(title) · \(details)"
+        }
     }
 
     private func disabled(_ title: String) -> NSMenuItem {
