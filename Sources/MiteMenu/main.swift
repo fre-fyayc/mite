@@ -20,11 +20,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
     private var keyIsStored = false
     private var tracker: TrackerSnapshot?
     private var trackerEpoch = 0
-    private var todayEntries: [TodayEntry] = []
-    /// Day the today list was loaded for. After midnight the list is treated as not loaded until it refreshes.
-    private var todayDay: String?
-    private var todayLoaded = false
-    private var todayError: String?
+    /// Today's entries. After midnight the list is treated as not loaded until it refreshes.
+    private var todayList = DayEntries()
     private var todayEpoch = 0
     private var workday: Workday?
     private var pastDay: String?
@@ -233,10 +230,10 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
     private func addToday(except runningId: Int?) {
         menu.addItem(disabled("Today"))
         guard todayIsCurrent(now: Date()) else {
-            menu.addItem(disabled(todayError ?? "Loading today…"))
+            menu.addItem(disabled(todayList.error ?? "Loading today…"))
             return
         }
-        let rows = todayEntries.filter { $0.id != runningId }
+        let rows = todayList.entries.filter { $0.id != runningId }
         if rows.isEmpty {
             menu.addItem(disabled(runningId == nil ? "Nothing tracked today" : "Nothing else today"))
             return
@@ -852,12 +849,12 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
 
     /// True when the today list belongs to the current calendar day.
     private func todayIsCurrent(now: Date) -> Bool {
-        todayLoaded && todayDay == WorkdayMath.dayString(from: now)
+        todayList.isLoaded(for: WorkdayMath.dayString(from: now))
     }
 
     private func entriesForDifference(now: Date) -> [TodayEntry] {
         guard let workday else { return [] }
-        if workday.day == WorkdayMath.dayString(from: now) { return todayIsCurrent(now: now) ? todayEntries : [] }
+        if workday.day == WorkdayMath.dayString(from: now) { return todayIsCurrent(now: now) ? todayList.entries : [] }
         return pastDay == workday.day ? pastEntries : []
     }
 
@@ -869,7 +866,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
 
     private func differenceError(now: Date) -> String? {
         guard let workday else { return nil }
-        if workday.day == WorkdayMath.dayString(from: now) { return todayError }
+        if workday.day == WorkdayMath.dayString(from: now) { return todayList.error }
         return pastError
     }
 
@@ -956,9 +953,9 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
             } catch {
                 DispatchQueue.main.async {
                     guard epoch == self.todayEpoch else { return }
-                    if self.todayEntries.isEmpty || self.todayDay != day {
-                        self.todayLoaded = false
-                        self.todayError = "Today's entries could not be loaded"
+                    if self.todayList.entries.isEmpty || self.todayList.day != day {
+                        self.todayList.loaded = false
+                        self.todayList.error = "Today's entries could not be loaded"
                     }
                 }
             }
@@ -967,10 +964,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
 
     private func applyToday(_ entries: [TodayEntry], day: String) {
         todayEpoch += 1
-        todayEntries = entries
-        todayDay = day
-        todayLoaded = true
-        todayError = nil
+        todayList.apply(entries, day: day)
     }
 
     private func refreshPastEntries() {

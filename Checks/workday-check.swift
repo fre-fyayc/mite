@@ -1,4 +1,4 @@
-// swiftc -framework Security -o /tmp/workday-check Sources/MiteMenu/FavoritesStore.swift Sources/MiteMenu/MiteClient.swift Sources/MiteMenu/Keychain.swift Sources/MiteMenu/Workday.swift Checks/workday-check.swift && /tmp/workday-check
+// swiftc -framework Security -o /tmp/workday-check Sources/MiteMenu/FavoritesStore.swift Sources/MiteMenu/MiteClient.swift Sources/MiteMenu/Keychain.swift Sources/MiteMenu/Workday.swift Sources/MiteMenu/WorkdayDifference.swift Checks/workday-check.swift && /tmp/workday-check
 import Foundation
 
 private var failures: [String] = []
@@ -280,6 +280,18 @@ private func morningReminder() {
     check(WorkdayMath.shouldRemindToStart(workday: stoppedYesterday, now: wednesday, handledDay: nil, enabled: true, calendar: calendar), "stopped clock from yesterday reminds")
 }
 
+private func dayEntriesBelongToOneDay() {
+    var list = DayEntries()
+    check(!list.isLoaded(for: "2026-11-18"), "empty list is not loaded")
+    let entry = TodayEntry(id: 1, minutes: 30, note: "", headline: "A", locked: false)
+    list.error = "failed"
+    list.apply([entry], day: "2026-11-18")
+    check(list.isLoaded(for: "2026-11-18"), "applied list is loaded for its day")
+    check(!list.isLoaded(for: "2026-11-19"), "applied list is not loaded for the next day")
+    check(list.error == nil, "apply clears the error")
+    checkEqual(list.entries, [entry], "apply keeps the entries")
+}
+
 @main
 struct WorkdayCheck {
     static func main() {
@@ -299,6 +311,7 @@ struct WorkdayCheck {
         parseHours()
         stopRoundsTheProjectTimer()
         morningReminder()
+        dayEntriesBelongToOneDay()
         do {
             try clockFileRoundTrip()
             try pausedProjectIsKeptUntilResume()
