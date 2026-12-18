@@ -426,27 +426,15 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
         guard !isBusy else { return }
         activateApp()
         guard let client = makeClient() else { return }
-        guard let note = NotePrompt.ask(title: menuTitle(for: pair)) else { return }
-        beginTrackingChange()
-        Task {
-            do {
-                let snapshot = try await client.start(
-                    projectId: pair.projectId,
-                    serviceId: pair.serviceId,
-                    note: note,
-                    headline: self.menuTitle(for: pair)
-                )
-                let day = WorkdayMath.dayString(from: Date())
-                let today = try? await client.today()
-                DispatchQueue.main.async {
-                    if let today { self.applyToday(today, day: day) }
-                    self.tracker = snapshot
-                    self.isBusy = false
-                    self.updateStatusItem()
-                }
-            } catch {
-                self.failTracking(error)
-            }
+        let headline = menuTitle(for: pair)
+        guard let note = NotePrompt.ask(title: headline) else { return }
+        performTrackingChange(client) { client in
+            try await client.start(
+                projectId: pair.projectId,
+                serviceId: pair.serviceId,
+                note: note,
+                headline: headline
+            )
         }
     }
 
@@ -454,42 +442,17 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
         guard !isBusy, let box = sender.representedObject as? EntryBox else { return }
         let entry = box.entry
         guard let client = makeClient() else { return }
-        beginTrackingChange()
-        Task {
-            do {
-                let snapshot = try await client.resume(entry)
-                let day = WorkdayMath.dayString(from: Date())
-                let today = try? await client.today()
-                DispatchQueue.main.async {
-                    if let today { self.applyToday(today, day: day) }
-                    self.tracker = snapshot
-                    self.isBusy = false
-                    self.updateStatusItem()
-                }
-            } catch {
-                self.failTracking(error)
-            }
+        performTrackingChange(client) { client in
+            try await client.resume(entry)
         }
     }
 
     @objc private func pauseTimer() {
         guard !isBusy, let running = tracker else { return }
         guard let client = makeClient() else { return }
-        beginTrackingChange()
-        Task {
-            do {
-                try await client.pause(entryId: running.entryId)
-                let day = WorkdayMath.dayString(from: Date())
-                let today = try? await client.today()
-                DispatchQueue.main.async {
-                    if let today { self.applyToday(today, day: day) }
-                    self.tracker = nil
-                    self.isBusy = false
-                    self.updateStatusItem()
-                }
-            } catch {
-                self.failTracking(error)
-            }
+        performTrackingChange(client) { client in
+            try await client.pause(entryId: running.entryId)
+            return nil
         }
     }
 
@@ -497,21 +460,9 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
         guard !isBusy, let running = tracker else { return }
         guard let client = makeClient() else { return }
         let increment = (try? FavoritesStore.load())?.activeRoundUpMinutes ?? 0
-        beginTrackingChange()
-        Task {
-            do {
-                try await client.finish(running, roundUpTo: increment)
-                let day = WorkdayMath.dayString(from: Date())
-                let today = try? await client.today()
-                DispatchQueue.main.async {
-                    if let today { self.applyToday(today, day: day) }
-                    self.tracker = nil
-                    self.isBusy = false
-                    self.updateStatusItem()
-                }
-            } catch {
-                self.failTracking(error)
-            }
+        performTrackingChange(client) { client in
+            try await client.finish(running, roundUpTo: increment)
+            return nil
         }
     }
 
@@ -548,21 +499,9 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
         }
         paused.pausedEntryId = running.entryId
         store(paused)
-        beginTrackingChange()
-        Task {
-            do {
-                try await client.pause(entryId: running.entryId)
-                let day = WorkdayMath.dayString(from: Date())
-                let today = try? await client.today()
-                DispatchQueue.main.async {
-                    if let today { self.applyToday(today, day: day) }
-                    self.tracker = nil
-                    self.isBusy = false
-                    self.updateStatusItem()
-                }
-            } catch {
-                self.failTracking(error)
-            }
+        performTrackingChange(client) { client in
+            try await client.pause(entryId: running.entryId)
+            return nil
         }
     }
 
@@ -1101,6 +1040,33 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
                         self.pastError = "The difference could not be loaded"
                     }
                 }
+            }
+        }
+    }
+
+    /// Runs one change against mite. The menu shows busy until it ends, then today's entries reload and the timer shown is the one `body` returns.
+    /// With `requireToday`, a failed reload counts as a failed change. `then` runs after a successful change.
+    private func performTrackingChange(
+        _ client: MiteClient,
+        requireToday: Bool = false,
+        then after: (() -> Void)? = nil,
+        _ body: @escaping (MiteClient) async throws -> TrackerSnapshot?
+    ) {
+        beginTrackingChange()
+        Task {
+            do {
+                let snapshot = try await body(client)
+                let day = WorkdayMath.dayString(from: Date())
+                let today: [TodayEntry]? = requireToday ? try await client.today() : try? await client.today()
+                DispatchQueue.main.async {
+                    if let today { self.applyToday(today, day: day) }
+                    self.tracker = snapshot
+                    self.isBusy = false
+                    self.updateStatusItem()
+                    after?()
+                }
+            } catch {
+                self.failTracking(error)
             }
         }
     }
