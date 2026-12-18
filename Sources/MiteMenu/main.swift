@@ -24,10 +24,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
     private var todayList = DayEntries()
     private var todayEpoch = 0
     private var workday: Workday?
-    private var pastDay: String?
-    private var pastEntries: [TodayEntry] = []
-    private var pastLoaded = false
-    private var pastError: String?
+    /// Entries of an earlier day whose clock is still on screen.
+    private var pastList = DayEntries()
     private var pastEpoch = 0
     private var isBusy = false
     private var tick: Timer?
@@ -764,10 +762,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
                     let loaded = try? await client.entries(on: day)
                     DispatchQueue.main.async {
                         if let loaded, self.workday?.day == day {
-                            self.pastEntries = loaded
-                            self.pastDay = day
-                            self.pastLoaded = true
-                            self.pastError = nil
+                            self.pastList.apply(loaded, day: day)
                         }
                         if thenClear, self.workday?.day == day { self.clearWorkday() }
                         self.isBusy = false
@@ -793,10 +788,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
     private func clearWorkday() {
         workday = nil
         pastEpoch += 1
-        pastEntries = []
-        pastLoaded = false
-        pastError = nil
-        pastDay = nil
+        pastList = DayEntries()
         WorkdayStore.clear()
     }
 
@@ -806,10 +798,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
         guard next != workday else { return }
         self.workday = next
         try? WorkdayStore.save(next)
-        pastLoaded = false
-        pastEntries = []
-        pastError = nil
-        pastDay = nil
+        pastList = DayEntries()
         refreshPastEntries()
     }
 
@@ -855,19 +844,19 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
     private func entriesForDifference(now: Date) -> [TodayEntry] {
         guard let workday else { return [] }
         if workday.day == WorkdayMath.dayString(from: now) { return todayIsCurrent(now: now) ? todayList.entries : [] }
-        return pastDay == workday.day ? pastEntries : []
+        return pastList.day == workday.day ? pastList.entries : []
     }
 
     private func differenceIsLoaded(now: Date) -> Bool {
         guard let workday else { return false }
         if workday.day == WorkdayMath.dayString(from: now) { return todayIsCurrent(now: now) }
-        return pastLoaded && pastDay == workday.day
+        return pastList.isLoaded(for: workday.day)
     }
 
     private func differenceError(now: Date) -> String? {
         guard let workday else { return nil }
         if workday.day == WorkdayMath.dayString(from: now) { return todayList.error }
-        return pastError
+        return pastList.error
     }
 
     private func makeClient() -> MiteClient? {
@@ -974,11 +963,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
         pastEpoch += 1
         let epoch = pastEpoch
         let day = workday.day
-        if pastDay != day {
-            pastLoaded = false
-            pastEntries = []
-            pastError = nil
-            pastDay = day
+        if pastList.day != day {
+            pastList = DayEntries(day: day)
         }
         let client: MiteClient
         do {
@@ -991,16 +977,13 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
                 let entries = try await client.entries(on: day)
                 DispatchQueue.main.async {
                     guard epoch == self.pastEpoch, self.workday?.day == day else { return }
-                    self.pastEntries = entries
-                    self.pastDay = day
-                    self.pastLoaded = true
-                    self.pastError = nil
+                    self.pastList.apply(entries, day: day)
                 }
             } catch {
                 DispatchQueue.main.async {
                     guard epoch == self.pastEpoch, self.workday?.day == day else { return }
-                    if !self.pastLoaded {
-                        self.pastError = "The difference could not be loaded"
+                    if !self.pastList.loaded {
+                        self.pastList.error = "The difference could not be loaded"
                     }
                 }
             }
