@@ -508,31 +508,13 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
     /// Starts the project timer that was paused with working time again. Skipped when another timer runs by now, or the entry is gone or locked.
     private func resumeProjectTimer(entryId: Int) {
         guard !isBusy, tracker == nil, let client = makeClient() else { return }
-        beginTrackingChange()
-        Task {
-            do {
-                let day = WorkdayMath.dayString(from: Date())
-                let entries = try await client.today()
-                let current = try? await client.currentTracker()
-                guard current == nil, let entry = entries.first(where: { $0.id == entryId }), !entry.locked else {
-                    DispatchQueue.main.async {
-                        self.applyToday(entries, day: day)
-                        if let current { self.tracker = current }
-                        self.isBusy = false
-                        self.updateStatusItem()
-                    }
-                    return
-                }
-                let snapshot = try await client.resume(entry)
-                DispatchQueue.main.async {
-                    self.applyToday(entries, day: day)
-                    self.tracker = snapshot
-                    self.isBusy = false
-                    self.updateStatusItem()
-                }
-            } catch {
-                self.failTracking(error)
+        performTrackingChange(client) { client in
+            let entries = try await client.today()
+            let current = try? await client.currentTracker()
+            guard current == nil, let entry = entries.first(where: { $0.id == entryId }), !entry.locked else {
+                return current
             }
+            return try await client.resume(entry)
         }
     }
 
@@ -575,32 +557,19 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
         }
         guard let client = makeClient() else { return }
         let increment = (try? FavoritesStore.load())?.activeRoundUpMinutes ?? 0
-        beginTrackingChange()
-        Task {
-            do {
-                if let running {
-                    try await client.finish(running, roundUpTo: increment)
-                } else if let pausedEntryId, increment > 0 {
-                    let entries = try await client.today()
-                    if let entry = entries.first(where: { $0.id == pausedEntryId }), !entry.locked {
-                        let rounded = MinuteRounding.ceil(minutes: entry.minutes, increment: increment)
-                        if rounded != entry.minutes {
-                            try await client.saveMinutes(entryId: entry.id, minutes: rounded)
-                        }
+        performTrackingChange(client, requireToday: true, then: then) { client in
+            if let running {
+                try await client.finish(running, roundUpTo: increment)
+            } else if let pausedEntryId, increment > 0 {
+                let entries = try await client.today()
+                if let entry = entries.first(where: { $0.id == pausedEntryId }), !entry.locked {
+                    let rounded = MinuteRounding.ceil(minutes: entry.minutes, increment: increment)
+                    if rounded != entry.minutes {
+                        try await client.saveMinutes(entryId: entry.id, minutes: rounded)
                     }
                 }
-                let day = WorkdayMath.dayString(from: Date())
-                let today = try await client.today()
-                DispatchQueue.main.async {
-                    self.applyToday(today, day: day)
-                    self.tracker = nil
-                    self.isBusy = false
-                    self.updateStatusItem()
-                    then?()
-                }
-            } catch {
-                self.failTracking(error)
             }
+            return nil
         }
     }
 
