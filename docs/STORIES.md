@@ -7,6 +7,9 @@ never have to edit a JSON file to keep the menu tidy.
 
 Source: design review 2026-12-18, H4.
 
+Status: built on 2026-12-18. The layout is checked in light and dark snapshots, and PairList has checks. Not yet
+tried by hand: rename, drag, keyboard moves, Undo, and VoiceOver.
+
 Acceptance:
 - [ ] The Pairs tab lists every pair in menu order, with its name and its project and service.
 - [ ] Double-clicking a name, or pressing Return on a selected row, renames it in place. Return saves, Escape

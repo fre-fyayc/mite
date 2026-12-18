@@ -57,6 +57,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, @unc
             tabs.addTabViewItem(item)
             pane.onConfigChanged = { [weak self] in self?.onConfigChanged?() }
         }
+        pairs.onShowTab = { [weak self] tab in self?.select(tab) }
         connection.onCatalogLoaded = { [weak self] projects, services in
             self?.pairs.updateCatalog(projects: projects, services: services)
             self?.onCatalogUpdated?(projects, services)
@@ -95,6 +96,18 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, @unc
     func updateCatalog(projects: [MiteProject], services: [MiteService]) {
         pairs.updateCatalog(projects: projects, services: services)
     }
+
+    func select(_ tab: SettingsTab) {
+        tabs.selectedTabViewItemIndex = tab.rawValue
+    }
+
+    /// Picks up edits made to the config file in another app while Settings was in the background.
+    func windowDidBecomeKey(_ notification: Notification) {
+        pairs.reloadIfChanged()
+    }
+
+    /// For the snapshot mode.
+    var pairsPane: PairsPane { pairs }
 
     /// Saves a field that is still being edited, such as the daily hours.
     func windowWillClose(_ notification: Notification) {

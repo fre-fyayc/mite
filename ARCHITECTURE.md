@@ -11,10 +11,12 @@ main.swift (AppController)  menu, status item, dialogs, timers, async orchestrat
 MainMenu.swift              main menu (Edit shortcuts reach text fields only through it)
 SettingsWindow.swift        Settings window, one toolbar tab per SettingsPane
 ConnectionPane.swift, PairsPane.swift, WorkingTimePane.swift   the tabs; changes apply at once
+AddPairPopover.swift        the Pairs tab's add popover
 NotePrompt.swift            note dialog
         │
         ▼
 WorkdayDifference.swift     DayEntries, WorkdayDifference: unbooked time from plain values
+PairList.swift              move, remove, and rename on the list of pairs
 Workday.swift               Workday clock value, WorkdayMath rules, WorkdayFile, WorkdayStore
 FavoritesStore.swift        AppConfig and its JSON file
 MiteClient.swift            mite HTTP API, TrackerSnapshot, TodayEntry, MinuteRounding
@@ -41,7 +43,8 @@ change to them.
 
 ## Review aids
 
-`MiteMenu --snapshot-settings <folder>` writes every Settings tab in light and dark as PNG and quits.
+`MiteMenu --snapshot-settings <folder>` writes every Settings tab in light and dark as PNG and quits. It uses sample
+pairs in `<folder>/config-*` (via `FavoritesStore.directoryOverride`), never the real config file.
 
 ## Storage
 

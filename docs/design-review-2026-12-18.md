@@ -133,4 +133,4 @@ Done on 2026-12-18, one commit each:
   Menu items and alert buttons use title case. While the config file cannot be read, the menu offers "Show Config
   File in Finder".
 
-Still open: H4 (manage pairs in Settings), M1, M3, M4, M5, L2, L3.
+H4 is built as story P1 in `docs/STORIES.md`. Still open: M1, M3, M4, M5, L2, L3.

@@ -10,7 +10,7 @@ Version 0.6.
 
 1. [Install the app](#install-the-app) and add it to your login items.
 2. Click the timer icon in the menu bar and choose **Connect…**. Enter your mite subdomain and API key, then choose **Connect**.
-3. In the **Pairs** tab, choose a project and a service, then **Add Pair**. Do this for each one you book often, such as **Customer — Consulting**.
+3. In the **Pairs** tab, click **+**, choose a project and a service, and choose **Add Pair**. Do this for each one you book often, such as **Customer — Consulting**.
 4. In the **Working Time** tab, enter your daily hours, such as `8`, and choose the pair that receives the difference between working time and booked time. Settings save as you change them. Open Settings again any time with **Settings…** in the menu.
 
 ### Every day
@@ -104,9 +104,16 @@ The API key is stored in the macOS Keychain. It is not written into this reposit
 
 ## Pairs
 
-**Add Pair** in the **Pairs** tab of Settings takes the chosen project and service and appends one row. The suggested label is `Customer — Service` when the project has a customer, and `Project — Service` when it does not.
+The **Pairs** tab of Settings lists the pairs in menu order.
 
-The list lives in `~/.config/mite-menu/config.json`, outside this repository. **Show Config File in Finder** in the **Pairs** tab reveals that file. When the file cannot be read, the menu offers the same item. The menu reads it every time it opens, so you can rename, reorder, or remove rows in any editor.
+- **Add:** click **+**, choose a project and a service, and choose **Add Pair**. The suggested name is `Customer — Service` when the project has a customer, and `Project — Service` when it does not. You can change it before adding.
+- **Rename:** double-click a name, or select it and press Return. An empty name keeps the old one.
+- **Reorder:** drag a row, or press Option-Command-Up Arrow or Down Arrow.
+- **Remove:** select pairs and click **−** or press Delete. Entries in mite stay.
+
+Edit > Undo (Command-Z) reverses each change. Each change is saved at once, and the menu shows it the next time it opens. A pair whose project or service is no longer active in mite says **Not active in mite**.
+
+The list lives in `~/.config/mite-menu/config.json`, outside this repository. **Show Config File in Finder** in the **Pairs** tab reveals that file. When the file cannot be read, the menu offers the same item. You can still edit the file by hand. Settings reloads it when its window comes to the front.
 
 Use **Add Pair** so the app writes each project and service id from your account. `your-account` is the subdomain from `your-account.mite.de`. The numbers below only show the shape of the file. They are not real mite ids.
 

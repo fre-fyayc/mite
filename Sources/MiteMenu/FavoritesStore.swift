@@ -164,8 +164,14 @@ enum FavoritesStore {
         return FileStamp(modified: modified, size: size)
     }
 
+    /// Set only by the snapshot mode, so it renders sample data and never touches the real file.
+    nonisolated(unsafe) static var directoryOverride: URL?
+
     static var fileURL: URL {
-        FileManager.default.homeDirectoryForCurrentUser
+        if let directoryOverride {
+            return directoryOverride.appendingPathComponent("config.json")
+        }
+        return FileManager.default.homeDirectoryForCurrentUser
             .appendingPathComponent(".config/mite-menu/config.json")
     }
 

@@ -13,8 +13,13 @@ class SettingsPane: NSViewController {
     /// Called after a change is saved to the config file.
     var onConfigChanged: (() -> Void)?
 
+    /// A full-width view above the grid, such as a table. Set it in `build()`.
+    var topView: NSView?
+
     override func loadView() {
         let view = NSView()
+        self.view = view
+        build()
         grid.translatesAutoresizingMaskIntoConstraints = false
         grid.rowSpacing = 8
         grid.columnSpacing = 8
@@ -27,11 +32,20 @@ class SettingsPane: NSViewController {
         NSLayoutConstraint.activate([
             width,
             bottom,
-            grid.topAnchor.constraint(equalTo: view.topAnchor, constant: Self.margin),
             grid.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: Self.margin),
         ])
-        self.view = view
-        build()
+        if let topView {
+            topView.translatesAutoresizingMaskIntoConstraints = false
+            view.addSubview(topView)
+            NSLayoutConstraint.activate([
+                topView.topAnchor.constraint(equalTo: view.topAnchor, constant: Self.margin),
+                topView.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: Self.margin),
+                topView.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -Self.margin),
+                grid.topAnchor.constraint(equalTo: topView.bottomAnchor, constant: 16),
+            ])
+        } else {
+            grid.topAnchor.constraint(equalTo: view.topAnchor, constant: Self.margin).isActive = true
+        }
         if grid.numberOfColumns > 0 {
             grid.column(at: 0).xPlacement = .trailing
             grid.column(at: 0).width = Self.labelWidth

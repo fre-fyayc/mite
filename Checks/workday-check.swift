@@ -1,4 +1,4 @@
-// swiftc -framework Security -o /tmp/workday-check Sources/MiteMenu/FavoritesStore.swift Sources/MiteMenu/MiteClient.swift Sources/MiteMenu/Keychain.swift Sources/MiteMenu/Workday.swift Sources/MiteMenu/WorkdayDifference.swift Checks/workday-check.swift && /tmp/workday-check
+// swiftc -framework Security -o /tmp/workday-check Sources/MiteMenu/FavoritesStore.swift Sources/MiteMenu/MiteClient.swift Sources/MiteMenu/Keychain.swift Sources/MiteMenu/Workday.swift Sources/MiteMenu/WorkdayDifference.swift Sources/MiteMenu/PairList.swift Checks/workday-check.swift && /tmp/workday-check
 import Foundation
 
 private var failures: [String] = []
@@ -329,6 +329,31 @@ private func differenceUsesTheClocksDay() {
     checkEqual(long.gapMinutes(lunchBreak: true), 7 * 60 - 30, "gap leaves lunch out")
 }
 
+private func pairListEdits() {
+    let a = FavoritePair(label: "A", projectId: 1, serviceId: 1)
+    let b = FavoritePair(label: "B", projectId: 2, serviceId: 1)
+    let c = FavoritePair(label: "C", projectId: 3, serviceId: 1)
+    let d = FavoritePair(label: "D", projectId: 4, serviceId: 1)
+    let list = [a, b, c, d]
+
+    let down = PairList.moving(list, rows: [0], to: 2)
+    checkEqual(down.pairs.map(\.label), ["B", "A", "C", "D"], "move A below B")
+    checkEqual(down.rows, IndexSet([1]), "moved row stays selected")
+    let up = PairList.moving(list, rows: [3], to: 0)
+    checkEqual(up.pairs.map(\.label), ["D", "A", "B", "C"], "move D to the top")
+    let block = PairList.moving(list, rows: [0, 2], to: 4)
+    checkEqual(block.pairs.map(\.label), ["B", "D", "A", "C"], "move two rows to the end")
+    checkEqual(block.rows, IndexSet([2, 3]), "moved rows stay selected")
+    checkEqual(PairList.moving(list, rows: [1], to: 1).pairs, list, "drop in place changes nothing")
+    checkEqual(PairList.moving(list, rows: [9], to: 0).pairs, list, "a missing row changes nothing")
+
+    checkEqual(PairList.removing(list, rows: [1, 3]).map(\.label), ["A", "C"], "remove two rows")
+    checkEqual(PairList.renaming(list, row: 1, to: "  Bee  ")[1].label, "Bee", "rename trims")
+    checkEqual(PairList.renaming(list, row: 1, to: "   "), list, "blank name keeps the old one")
+    check(PairList.nameIsShared(PairList.renaming(list, row: 1, to: "A"), row: 1), "shared name is found")
+    check(!PairList.nameIsShared(list, row: 1), "unique name is not shared")
+}
+
 @main
 struct WorkdayCheck {
     static func main() {
@@ -350,6 +375,7 @@ struct WorkdayCheck {
         morningReminder()
         dayEntriesBelongToOneDay()
         differenceUsesTheClocksDay()
+        pairListEdits()
         do {
             try clockFileRoundTrip()
             try pausedProjectIsKeptUntilResume()
