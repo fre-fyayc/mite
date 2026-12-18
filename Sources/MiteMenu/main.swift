@@ -33,6 +33,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
     private var poll: Timer?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        NSApp.mainMenu = MainMenu.make(target: self, settings: #selector(showSettings))
         menu.autoenablesItems = false
         menu.delegate = self
         if let button = statusItem.button {
