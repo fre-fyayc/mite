@@ -365,7 +365,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
             try FavoritesStore.ensureFile()
             NSWorkspace.shared.activateFileViewerSelecting([FavoritesStore.fileURL])
         } catch {
-            presentError(error)
+            presentError(error, title: "Couldn’t show the config file")
         }
     }
 
@@ -382,7 +382,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
             }
             try FavoritesStore.save(config)
         } catch {
-            presentError(error)
+            presentError(error, title: "Couldn’t save the setting")
         }
     }
 
@@ -393,7 +393,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
             try FavoritesStore.save(config)
             updateStatusItem()
         } catch {
-            presentError(error)
+            presentError(error, title: "Couldn’t save the setting")
         }
     }
 
@@ -403,7 +403,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
             config.startReminder.toggle()
             try FavoritesStore.save(config)
         } catch {
-            presentError(error)
+            presentError(error, title: "Couldn’t save the setting")
         }
     }
 
@@ -425,7 +425,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
         guard let client = makeClient() else { return }
         let headline = menuTitle(for: pair)
         guard let note = NotePrompt.ask(title: headline) else { return }
-        performTrackingChange(client) { client in
+        performTrackingChange(client, failure: "Couldn’t start the timer") { client in
             try await client.start(
                 projectId: pair.projectId,
                 serviceId: pair.serviceId,
@@ -439,7 +439,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
         guard !isBusy, let box = sender.representedObject as? EntryBox else { return }
         let entry = box.entry
         guard let client = makeClient() else { return }
-        performTrackingChange(client) { client in
+        performTrackingChange(client, failure: "Couldn’t resume the timer") { client in
             try await client.resume(entry)
         }
     }
@@ -447,7 +447,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
     @objc private func pauseTimer() {
         guard !isBusy, let running = tracker else { return }
         guard let client = makeClient() else { return }
-        performTrackingChange(client) { client in
+        performTrackingChange(client, failure: "Couldn’t pause the timer") { client in
             try await client.pause(entryId: running.entryId)
             return nil
         }
@@ -457,7 +457,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
         guard !isBusy, let running = tracker else { return }
         guard let client = makeClient() else { return }
         let increment = (try? FavoritesStore.load())?.activeRoundUpMinutes ?? 0
-        performTrackingChange(client) { client in
+        performTrackingChange(client, failure: "Couldn’t finish the timer") { client in
             try await client.finish(running, roundUpTo: increment)
             return nil
         }
@@ -496,7 +496,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
         }
         paused.pausedEntryId = running.entryId
         store(paused)
-        performTrackingChange(client) { client in
+        performTrackingChange(client, failure: "Couldn’t pause the project timer") { client in
             try await client.pause(entryId: running.entryId)
             return nil
         }
@@ -505,7 +505,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
     /// Starts the project timer that was paused with working time again. Skipped when another timer runs by now, or the entry is gone or locked.
     private func resumeProjectTimer(entryId: Int) {
         guard !isBusy, tracker == nil, let client = makeClient() else { return }
-        performTrackingChange(client) { client in
+        performTrackingChange(client, failure: "Couldn’t resume the project timer") { client in
             let entries = try await client.today()
             let current = try? await client.currentTracker()
             guard current == nil, let entry = entries.first(where: { $0.id == entryId }), !entry.locked else {
@@ -554,7 +554,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
         }
         guard let client = makeClient() else { return }
         let increment = (try? FavoritesStore.load())?.activeRoundUpMinutes ?? 0
-        performTrackingChange(client, requireToday: true, then: then) { client in
+        performTrackingChange(client, failure: "Couldn’t finish the project timer", requireToday: true, then: then) { client in
             if let running {
                 try await client.finish(running, roundUpTo: increment)
             } else if let pausedEntryId, increment > 0 {
@@ -580,7 +580,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
         activateApp()
         let offer = stopAndAddOffer(now: now)
         let alert = NSAlert()
-        alert.messageText = "This stops the day for today"
+        alert.messageText = "Stop working time for today?"
         var text: String
         if let offer {
             text = "Stop leaves the time already counted, and this day cannot be resumed. \(offer.button) writes that difference to \(offer.pair) and clears the clock."
@@ -592,7 +592,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
         }
         alert.informativeText = text
         alert.alertStyle = .warning
-        alert.addButton(withTitle: "Stop working time")
+        alert.addButton(withTitle: "Stop working time").hasDestructiveAction = true
         if let offer {
             alert.addButton(withTitle: offer.button)
         }
@@ -769,7 +769,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
                     }
                 }
             } catch {
-                self.failTracking(error)
+                self.failTracking(error, title: "Couldn’t add the difference in mite")
             }
         }
     }
@@ -779,7 +779,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
         do {
             try WorkdayStore.save(workday)
         } catch {
-            presentError(error)
+            presentError(error, title: "Couldn’t save working time")
         }
         updateStatusItem()
     }
@@ -828,16 +828,16 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
         do {
             return try MiteClient.make()
         } catch {
-            presentError(error)
+            presentError(error, title: "Couldn’t connect to mite")
             return nil
         }
     }
 
-    private func failTracking(_ error: Error) {
+    private func failTracking(_ error: Error, title: String) {
         DispatchQueue.main.async {
             self.isBusy = false
             self.updateStatusItem()
-            self.presentError(error)
+            self.presentError(error, title: title)
             self.refreshTracker()
             self.refreshToday()
         }
@@ -955,9 +955,10 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
     }
 
     /// Runs one change against mite. The menu shows busy until it ends, then today's entries reload and the timer shown is the one `body` returns.
-    /// With `requireToday`, a failed reload counts as a failed change. `then` runs after a successful change.
+    /// `failure` titles the alert when the change fails. With `requireToday`, a failed reload counts as a failed change. `then` runs after a successful change.
     private func performTrackingChange(
         _ client: MiteClient,
+        failure: String,
         requireToday: Bool = false,
         then after: (() -> Void)? = nil,
         _ body: @escaping (MiteClient) async throws -> TrackerSnapshot?
@@ -976,7 +977,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
                     after?()
                 }
             } catch {
-                self.failTracking(error)
+                self.failTracking(error, title: failure)
             }
         }
     }
@@ -1080,10 +1081,11 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
         }
     }
 
-    private func presentError(_ error: Error) {
+    /// `title` says what failed. mite's or the system's message goes in the body.
+    private func presentError(_ error: Error, title: String) {
         activateApp()
         let alert = NSAlert()
-        alert.messageText = "mite menu"
+        alert.messageText = title
         alert.informativeText = error.localizedDescription
         alert.alertStyle = .warning
         alert.window.level = .floating
