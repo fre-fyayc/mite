@@ -60,16 +60,29 @@ enum MiteError: LocalizedError {
     }
 }
 
-struct MiteClient {
-    let account: String
-    let apiKey: String
+/// Sends one HTTP request to mite. The app uses `URLSessionTransport`; the checks use a scripted one, so every call
+/// to mite can be checked without the network.
+protocol MiteTransport: Sendable {
+    func send(_ request: URLRequest) async throws -> (Data, URLResponse)
+}
 
+struct URLSessionTransport: MiteTransport {
     private static let session: URLSession = {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.timeoutIntervalForRequest = 20
         configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
         return URLSession(configuration: configuration)
     }()
+
+    func send(_ request: URLRequest) async throws -> (Data, URLResponse) {
+        try await Self.session.data(for: request)
+    }
+}
+
+struct MiteClient {
+    let account: String
+    let apiKey: String
+    var transport: MiteTransport = URLSessionTransport()
 
     private static let decoder: JSONDecoder = {
         let decoder = JSONDecoder()
@@ -304,7 +317,7 @@ struct MiteClient {
         let data: Data
         let response: URLResponse
         do {
-            (data, response) = try await Self.session.data(for: request)
+            (data, response) = try await transport.send(request)
         } catch {
             throw MiteError.requestFailed(0, error.localizedDescription)
         }

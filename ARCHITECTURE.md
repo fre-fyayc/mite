@@ -55,5 +55,6 @@ pairs in `<folder>/config-*` (via `FavoritesStore.directoryOverride`), never the
 
 ## Seams
 
-None with two adapters yet. `MiteClient` is a concrete type. Add a transport protocol when a check needs recorded
-responses.
+`MiteTransport` sends one request to mite. The app uses `URLSessionTransport`; `Checks/workday-check.swift` uses a
+`ScriptedTransport` that replays answers and records each call, so start, finish, the difference, and errors are
+checked without the network.

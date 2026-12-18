@@ -364,6 +364,133 @@ private func statusTextIsCalm() {
     checkEqual(StatusText.make(counted: 9 * 3600, project: nil, standardMinutes: nil).overtime, false, "no target, no overtime")
 }
 
+/// Replays mite answers by "METHOD path" and records every request, so client calls run without the network.
+private final class ScriptedTransport: MiteTransport, @unchecked Sendable {
+    struct Sent {
+        let method: String
+        let path: String
+        let body: [String: Any]?
+    }
+
+    private let lock = NSLock()
+    private var answers: [String: (Int, String)]
+    private var sentRequests: [Sent] = []
+
+    init(_ answers: [String: (Int, String)]) {
+        self.answers = answers
+    }
+
+    var sent: [Sent] { lock.withLock { sentRequests } }
+    var calls: [String] { sent.map { "\($0.method) \($0.path)" } }
+
+    func send(_ request: URLRequest) async throws -> (Data, URLResponse) {
+        let url = request.url!
+        let path = url.path + (url.query.map { "?" + $0 } ?? "")
+        let key = "\(request.httpMethod ?? "GET") \(path)"
+        let body = request.httpBody.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+        let answer: (Int, String) = lock.withLock {
+            sentRequests.append(Sent(method: request.httpMethod ?? "GET", path: path, body: body))
+            return answers[key] ?? (404, #"{"error":"not scripted: \#(key)"}"#)
+        }
+        let response = HTTPURLResponse(url: url, statusCode: answer.0, httpVersion: nil, headerFields: nil)!
+        return (Data(answer.1.utf8), response)
+    }
+}
+
+private func client(_ transport: ScriptedTransport) -> MiteClient {
+    MiteClient(account: "demo", apiKey: "key", transport: transport)
+}
+
+private func clientCalls() async {
+    // Start creates the entry, then starts its tracker.
+    let start = ScriptedTransport([
+        "POST /time_entries.json": (201, #"{"time_entry":{"id":42,"minutes":0}}"#),
+        "PATCH /tracker/42.json": (200, #"{"tracker":{"tracking_time_entry":{"id":42,"minutes":0,"since":"2026-11-18T08:00:00Z"}}}"#),
+    ])
+    do {
+        let snapshot = try await client(start).start(projectId: 101, serviceId: 11, note: "TICKET-1", headline: "Acme — Development")
+        checkEqual(snapshot.entryId, 42, "start returns the new entry")
+        checkEqual(snapshot.headline, "Acme — Development", "start keeps the headline")
+        checkEqual(start.calls, ["POST /time_entries.json", "PATCH /tracker/42.json"], "start calls")
+        let entry = start.sent.first?.body?["time_entry"] as? [String: Any]
+        checkEqual(entry?["project_id"] as? Int, 101, "start sends the project")
+        checkEqual(entry?["service_id"] as? Int, 11, "start sends the service")
+        checkEqual(entry?["note"] as? String, "TICKET-1", "start sends the note")
+    } catch {
+        failures.append("start failed: \(error)")
+    }
+
+    // A tracker that cannot start leaves no empty entry behind.
+    let failedStart = ScriptedTransport([
+        "POST /time_entries.json": (201, #"{"time_entry":{"id":43,"minutes":0}}"#),
+        "PATCH /tracker/43.json": (500, #"{"error":"busy"}"#),
+        "DELETE /time_entries/43.json": (200, "{}"),
+    ])
+    do {
+        _ = try await client(failedStart).start(projectId: 101, serviceId: 11, note: "", headline: "")
+        failures.append("a failed tracker start should throw")
+    } catch {
+        checkEqual(failedStart.calls.last, "DELETE /time_entries/43.json", "a failed start deletes the new entry")
+    }
+
+    // Finish rounds the whole entry up to the next block.
+    let finish = ScriptedTransport([
+        "DELETE /tracker/7.json": (200, #"{"tracker":{"stopped_time_entry":{"id":7,"minutes":17}}}"#),
+        "PATCH /time_entries/7.json": (200, "{}"),
+    ])
+    do {
+        let since = Date().addingTimeInterval(-5 * 60)
+        try await client(finish).finish(entryId: 7, minutesAlready: 12, since: since, roundUpTo: 15)
+        checkEqual(finish.calls, ["DELETE /tracker/7.json", "PATCH /time_entries/7.json"], "finish calls")
+        let minutes = (finish.sent.last?.body?["time_entry"] as? [String: Any])?["minutes"] as? Int
+        checkEqual(minutes, 30, "finish saves 17 minutes as 30")
+    } catch {
+        failures.append("finish failed: \(error)")
+    }
+
+    // Without rounding, finish is a pause: the tracker stops and nothing is rewritten.
+    let pause = ScriptedTransport(["DELETE /tracker/7.json": (200, #"{"tracker":{"stopped_time_entry":{"id":7,"minutes":17}}}"#)])
+    do {
+        try await client(pause).finish(entryId: 7, minutesAlready: 12, since: Date(), roundUpTo: 0)
+        checkEqual(pause.calls, ["DELETE /tracker/7.json"], "finish without rounding only stops")
+    } catch {
+        failures.append("pause failed: \(error)")
+    }
+
+    // Adding the difference writes exact minutes on the chosen day, with the Working time note.
+    let difference = ScriptedTransport(["POST /time_entries.json": (201, #"{"time_entry":{"id":50,"minutes":37}}"#)])
+    do {
+        try await client(difference).addSettledTime(projectId: 103, serviceId: 12, minutes: 37, note: WorkdayMath.differenceNote, day: "2026-11-17")
+        let entry = difference.sent.first?.body?["time_entry"] as? [String: Any]
+        checkEqual(entry?["minutes"] as? Int, 37, "difference minutes are exact")
+        checkEqual(entry?["date_at"] as? String, "2026-11-17", "difference goes on the clock's day")
+        checkEqual(entry?["note"] as? String, "Working time", "difference note")
+    } catch {
+        failures.append("difference failed: \(error)")
+    }
+
+    // A rejected key surfaces mite's status.
+    let denied = ScriptedTransport(["GET /daily.json": (401, #"{"error":"Access denied"}"#)])
+    do {
+        _ = try await client(denied).today()
+        failures.append("a 401 should throw")
+    } catch MiteError.requestFailed(let status, _) {
+        checkEqual(status, 401, "a rejected key reports 401")
+    } catch {
+        failures.append("unexpected error: \(error)")
+    }
+}
+
+/// Runs the async checks from the synchronous entry point.
+private func runAsync(_ body: @escaping () async -> Void) {
+    let done = DispatchSemaphore(value: 0)
+    Task {
+        await body()
+        done.signal()
+    }
+    done.wait()
+}
+
 @main
 struct WorkdayCheck {
     static func main() {
@@ -387,6 +514,7 @@ struct WorkdayCheck {
         differenceUsesTheClocksDay()
         pairListEdits()
         statusTextIsCalm()
+        runAsync(clientCalls)
         do {
             try clockFileRoundTrip()
             try pausedProjectIsKeptUntilResume()
