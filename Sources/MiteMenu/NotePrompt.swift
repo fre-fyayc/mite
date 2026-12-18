@@ -20,10 +20,6 @@ func activateApp() {
     NSApp.activate()
 }
 
-func formatElapsed(since: Date, now: Date = Date()) -> String {
-    formatDuration(now.timeIntervalSince(since))
-}
-
 func formatDuration(_ interval: TimeInterval) -> String {
     let seconds = max(0, Int(interval))
     let hours = seconds / 3600

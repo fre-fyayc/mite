@@ -1,4 +1,4 @@
-// swiftc -framework Security -o /tmp/workday-check Sources/MiteMenu/FavoritesStore.swift Sources/MiteMenu/MiteClient.swift Sources/MiteMenu/Keychain.swift Sources/MiteMenu/Workday.swift Sources/MiteMenu/WorkdayDifference.swift Sources/MiteMenu/PairList.swift Checks/workday-check.swift && /tmp/workday-check
+// swiftc -framework Security -o /tmp/workday-check Sources/MiteMenu/FavoritesStore.swift Sources/MiteMenu/MiteClient.swift Sources/MiteMenu/Keychain.swift Sources/MiteMenu/Workday.swift Sources/MiteMenu/WorkdayDifference.swift Sources/MiteMenu/PairList.swift Sources/MiteMenu/StatusText.swift Checks/workday-check.swift && /tmp/workday-check
 import Foundation
 
 private var failures: [String] = []
@@ -354,6 +354,16 @@ private func pairListEdits() {
     check(!PairList.nameIsShared(list, row: 1), "unique name is not shared")
 }
 
+private func statusTextIsCalm() {
+    checkEqual(StatusText.hoursMinutes(42 * 60 + 59), "0:42", "partial minutes are left out")
+    checkEqual(StatusText.hoursMinutes(7 * 3600 + 5 * 60), "7:05", "hours and minutes")
+    checkEqual(StatusText.make(counted: nil, project: nil, standardMinutes: 480), .init(text: "", overtime: false), "nothing running")
+    checkEqual(StatusText.make(counted: 3 * 3600, project: 25 * 60, standardMinutes: 480).text, "3:00 · 0:25", "both clocks")
+    let over = StatusText.make(counted: 8 * 3600 + 12 * 60, project: nil, standardMinutes: 480)
+    checkEqual(over, .init(text: "8:12 +0:12", overtime: true), "overtime shows the amount past the target")
+    checkEqual(StatusText.make(counted: 9 * 3600, project: nil, standardMinutes: nil).overtime, false, "no target, no overtime")
+}
+
 @main
 struct WorkdayCheck {
     static func main() {
@@ -376,6 +386,7 @@ struct WorkdayCheck {
         dayEntriesBelongToOneDay()
         differenceUsesTheClocksDay()
         pairListEdits()
+        statusTextIsCalm()
         do {
             try clockFileRoundTrip()
             try pausedProjectIsKeptUntilResume()

@@ -964,41 +964,26 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
         normalizeWorkdayClock()
         guard let button = statusItem.button else { return }
         let font = button.font ?? Typography.clock
-        if isBusy {
-            button.contentTintColor = nil
-            button.attributedTitle = NSAttributedString(string: "")
-            button.title = " …"
-            syncTick()
-            return
-        }
-
         let now = Date()
         let config = (try? FavoritesStore.load()) ?? .empty
-        let counted = workday?.counted(at: now, lunchBreak: config.lunchBreak)
-        let workdayText = counted.map { formatDuration($0) }
-        let projectText = tracker.map { formatElapsed(since: $0.since, now: now) }
-        let overtime = counted.map {
-            WorkdayMath.isOvertime(elapsed: $0, standardMinutes: config.standardMinutes)
-        } ?? false
-
-        if overtime, let workdayText {
-            var text = " " + workdayText
-            if let projectText {
-                text += " · " + projectText
-            }
+        let status = StatusText.make(
+            counted: workday?.counted(at: now, lunchBreak: config.lunchBreak),
+            project: tracker.map { now.timeIntervalSince($0.since) },
+            standardMinutes: config.standardMinutes
+        )
+        // While a change is sent to mite, the time stays and dims, so it never disappears.
+        button.appearsDisabled = isBusy
+        if status.overtime {
             button.title = ""
-            button.attributedTitle = NSAttributedString(string: text, attributes: [
+            button.attributedTitle = NSAttributedString(string: " " + status.text, attributes: [
                 .font: font,
                 .foregroundColor: Palette.overtime,
             ])
             button.contentTintColor = Palette.overtime
         } else {
-            var parts: [String] = []
-            if let workdayText { parts.append(workdayText) }
-            if let projectText { parts.append(projectText) }
             button.contentTintColor = nil
             button.attributedTitle = NSAttributedString(string: "")
-            button.title = parts.isEmpty ? (button.image == nil ? "mite" : "") : " " + parts.joined(separator: " · ")
+            button.title = status.text.isEmpty ? (button.image == nil ? "mite" : "") : " " + status.text
         }
 
         var lines: [String] = []
