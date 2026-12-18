@@ -38,7 +38,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, @unc
 
     init() {
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: SettingsPane.width, height: 300),
+            contentRect: NSRect(x: 0, y: 0, width: Layout.settingsWidth, height: 300),
             styleMask: [.titled, .closable],
             backing: .buffered,
             defer: false

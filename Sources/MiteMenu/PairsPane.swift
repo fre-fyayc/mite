@@ -39,7 +39,7 @@ final class PairsPane: SettingsPane, NSTableViewDataSource, NSTableViewDelegate,
         emptyState.translatesAutoresizingMaskIntoConstraints = false
         tableBox.addSubview(scroll)
         tableBox.addSubview(emptyState)
-        let tableWidth = SettingsPane.width - 2 * SettingsPane.margin
+        let tableWidth = Layout.settingsWidth - 2 * Space.margin
         let tableHeight = (table.headerView?.frame.height ?? 24) + CGFloat(Self.visibleRows) * (table.rowHeight + table.intercellSpacing.height) + 4
         NSLayoutConstraint.activate([
             tableBox.widthAnchor.constraint(equalToConstant: tableWidth),

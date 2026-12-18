@@ -14,11 +14,11 @@ final class WorkingTimePane: SettingsPane, NSTextFieldDelegate {
     override func build() {
         title = "Working Time"
         hoursField.placeholderString = "8 or 7:30"
-        hoursField.widthAnchor.constraint(equalToConstant: 80).isActive = true
+        hoursField.widthAnchor.constraint(equalToConstant: Layout.shortField).isActive = true
         hoursField.target = self
         hoursField.action = #selector(saveHours)
         hoursField.delegate = self
-        differencePopup.widthAnchor.constraint(equalToConstant: SettingsPane.valueWidth).isActive = true
+        differencePopup.widthAnchor.constraint(equalToConstant: Layout.valueColumn).isActive = true
         reminderStartPopup.addItems(withTitles: ["Opening the lid or waking the Mac", "Unlocking the screen"])
 
         addRow("Daily hours:", hoursField)

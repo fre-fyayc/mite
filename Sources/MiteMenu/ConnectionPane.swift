@@ -6,18 +6,15 @@ final class ConnectionPane: SettingsPane {
 
     private let accountField = NSTextField()
     private let apiKeyField = NSSecureTextField()
-    private let connectButton = NSButton(title: "Connect", target: nil, action: nil)
+    private lazy var connectButton = Components.button("Connect", target: self, action: #selector(connect))
     private lazy var messageView = footnote("")
     private var isLoading = false
 
     override func build() {
         title = "Connection"
         accountField.placeholderString = "your-account"
-        accountField.widthAnchor.constraint(equalToConstant: 240).isActive = true
-        apiKeyField.widthAnchor.constraint(equalToConstant: 240).isActive = true
-        connectButton.bezelStyle = .push
-        connectButton.target = self
-        connectButton.action = #selector(connect)
+        accountField.widthAnchor.constraint(equalToConstant: Layout.textField).isActive = true
+        apiKeyField.widthAnchor.constraint(equalToConstant: Layout.textField).isActive = true
         accountField.target = self
         accountField.action = #selector(connect)
         apiKeyField.target = self
