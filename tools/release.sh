@@ -1,6 +1,6 @@
 #!/bin/bash
 # Builds the app, zips it, tags v<VERSION>, and publishes a GitHub release with the zip.
-# The notes are the "What's new in <VERSION>" section of the README, plus how to open a downloaded copy.
+# The notes are the "## <VERSION>" section of CHANGELOG.md, plus how to open a downloaded copy.
 # Usage: tools/release.sh            (needs a clean, pushed main and the gh command, logged in)
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -19,11 +19,12 @@ rm -f "$ZIP"
 ditto -c -k --keepParent "dist/Mite Menu.app" "$ZIP"
 
 NOTES="dist/notes-$VERSION.md"
-awk -v head="## What's new in $VERSION" '
+awk -v head="## $VERSION" '
   $0 == head { on = 1; next }
   on && /^## / { exit }
   on { print }
-' README.md > "$NOTES"
+' CHANGELOG.md > "$NOTES"
+grep -q . "$NOTES" || { echo "CHANGELOG.md has no \"## $VERSION\" section."; exit 1; }
 cat >> "$NOTES" << 'EOF'
 
 ## Install

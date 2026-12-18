@@ -7,6 +7,7 @@ enum SettingsSnapshot {
         MiteProject(id: 101, name: "Website", customerName: "Acme"),
         MiteProject(id: 102, name: "Support", customerName: "Acme"),
         MiteProject(id: 103, name: "Internal", customerName: nil),
+        MiteProject(id: 104, name: "Shop", customerName: "Globex"),
     ]
     private static let services = [
         MiteService(id: 10, name: "Consulting"),
@@ -17,6 +18,14 @@ enum SettingsSnapshot {
         FavoritePair(label: "Acme — Development", projectId: 101, serviceId: 11),
         FavoritePair(label: "Acme Support — Consulting with a very long name that does not fit", projectId: 102, serviceId: 10),
         FavoritePair(label: "Old Project — Meetings", projectId: 999, serviceId: 12),
+    ]
+
+    /// Pairs for the README screenshots: what a real list looks like, without the edge cases above.
+    private static let readmePairs = [
+        FavoritePair(label: "Acme — Development", projectId: 101, serviceId: 11),
+        FavoritePair(label: "Acme Support — Consulting", projectId: 102, serviceId: 10),
+        FavoritePair(label: "Globex — Development", projectId: 104, serviceId: 11),
+        FavoritePair(label: "Internal — Meetings", projectId: 103, serviceId: 12),
     ]
 
     private struct Scenario {
@@ -37,6 +46,12 @@ enum SettingsSnapshot {
             Scenario(name: "-empty", config: AppConfig(account: "demo", pairs: []), catalog: true, tabs: [.pairs]),
             Scenario(name: "-not-connected", config: AppConfig(account: "", pairs: []), catalog: false, tabs: [.pairs]),
             Scenario(name: "-add", config: sample, catalog: true, tabs: [.pairs], popover: true),
+            Scenario(
+                name: "-readme",
+                config: AppConfig(account: "demo", pairs: readmePairs, roundUpMinutes: 15, standardMinutes: 480, differenceProjectId: 103, differenceServiceId: 12),
+                catalog: true,
+                tabs: [.pairs, .workingTime]
+            ),
         ]
         for scenario in scenarios {
             let directory = folder.appendingPathComponent("config\(scenario.name)")
