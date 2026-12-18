@@ -10,8 +10,8 @@ final class AddPairController: NSViewController, NSTextFieldDelegate {
     private let projectPopup = NSPopUpButton()
     private let servicePopup = NSPopUpButton()
     private let nameField = NSTextField()
-    private let message = NSTextField(wrappingLabelWithString: "")
-    private let addButton = NSButton(title: "Add Pair", target: nil, action: nil)
+    private let message = Components.footnote("", width: Layout.popoverControl)
+    private lazy var addButton = Components.button("Add Pair", target: self, action: #selector(add))
     /// Once the name is typed by hand, choosing another project or service no longer replaces it.
     private var nameEdited = false
 
@@ -29,28 +29,20 @@ final class AddPairController: NSViewController, NSTextFieldDelegate {
     }
 
     override func loadView() {
-        let title = NSTextField(labelWithString: "Add Pair")
-        title.font = NSFont.boldSystemFont(ofSize: NSFont.systemFontSize)
+        let title = Components.headline("Add Pair")
 
         fill(projectPopup, prompt: "Choose a project", loading: "Loading projects…", titles: projects.map(PairsPane.title(of:)))
         fill(servicePopup, prompt: "Choose a service", loading: "Loading services…", titles: services.map(\.name))
         for popup in [projectPopup, servicePopup] {
             popup.target = self
             popup.action = #selector(choiceChanged)
-            popup.widthAnchor.constraint(equalToConstant: 300).isActive = true
+            popup.widthAnchor.constraint(equalToConstant: Layout.popoverControl).isActive = true
         }
         nameField.delegate = self
         nameField.placeholderString = "Customer — Service"
         nameField.lineBreakMode = .byTruncatingMiddle
-        nameField.widthAnchor.constraint(equalToConstant: 300).isActive = true
-        message.font = NSFont.systemFont(ofSize: NSFont.smallSystemFontSize)
-        message.textColor = .secondaryLabelColor
-        message.preferredMaxLayoutWidth = 300
-        message.isHidden = true
-        addButton.bezelStyle = .push
+        nameField.widthAnchor.constraint(equalToConstant: Layout.popoverControl).isActive = true
         addButton.keyEquivalent = "\r"
-        addButton.target = self
-        addButton.action = #selector(add)
         addButton.isEnabled = false
 
         let grid = NSGridView(views: [
@@ -60,19 +52,19 @@ final class AddPairController: NSViewController, NSTextFieldDelegate {
             [NSGridCell.emptyContentView, message],
             [NSGridCell.emptyContentView, addButton],
         ])
-        grid.rowSpacing = 8
-        grid.columnSpacing = 8
+        grid.rowSpacing = Space.related
+        grid.columnSpacing = Space.related
         grid.rowAlignment = .firstBaseline
         grid.column(at: 0).xPlacement = .trailing
         grid.row(at: 3).isHidden = true
-        grid.row(at: 4).topPadding = 8
+        grid.row(at: 4).topPadding = Space.related
         grid.cell(for: addButton)?.xPlacement = .trailing
 
         let stack = NSStackView(views: [title, grid])
         stack.orientation = .vertical
         stack.alignment = .leading
-        stack.spacing = 12
-        stack.edgeInsets = NSEdgeInsets(top: 16, left: 16, bottom: 16, right: 16)
+        stack.spacing = Space.group
+        stack.edgeInsets = NSEdgeInsets(top: Space.block, left: Space.block, bottom: Space.block, right: Space.block)
         view = stack
     }
 

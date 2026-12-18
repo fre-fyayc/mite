@@ -13,11 +13,11 @@ final class PairsPane: SettingsPane, NSTableViewDataSource, NSTableViewDelegate,
     private let scroll = NSScrollView()
     private let addRemove = NSSegmentedControl()
     private let emptyState = NSStackView()
-    private let emptyTitle = NSTextField(labelWithString: "")
+    private let emptyTitle = Components.headline("")
     private let emptyText = NSTextField(wrappingLabelWithString: "")
-    private let emptyButton = NSButton(title: "", target: nil, action: nil)
+    private lazy var emptyButton = Components.button("", target: self, action: #selector(emptyAction(_:)))
     private lazy var message = footnote("")
-    private let messageButton = NSButton(title: "", target: nil, action: nil)
+    private lazy var messageButton = Components.smallButton("", target: self, action: #selector(openMessageTab))
     private var messageTab: SettingsTab?
     private var messageRow: NSStackView?
     private lazy var roundUpBox = checkbox("Round the whole entry up to 15 minutes", #selector(toggleRoundUp))
@@ -49,28 +49,24 @@ final class PairsPane: SettingsPane, NSTableViewDataSource, NSTableViewDelegate,
             scroll.leadingAnchor.constraint(equalTo: tableBox.leadingAnchor),
             scroll.trailingAnchor.constraint(equalTo: tableBox.trailingAnchor),
             emptyState.centerXAnchor.constraint(equalTo: tableBox.centerXAnchor),
-            emptyState.centerYAnchor.constraint(equalTo: tableBox.centerYAnchor, constant: 10),
-            emptyState.widthAnchor.constraint(lessThanOrEqualToConstant: 320),
+            // Centered under the header row.
+            emptyState.centerYAnchor.constraint(equalTo: tableBox.centerYAnchor, constant: Space.related),
+            emptyState.widthAnchor.constraint(lessThanOrEqualToConstant: Layout.emptyStateText + Space.margin),
         ])
         buildEmptyState()
         buildAddRemove()
 
-        messageButton.bezelStyle = .push
-        messageButton.controlSize = .small
-        messageButton.font = NSFont.systemFont(ofSize: NSFont.smallSystemFontSize)
-        messageButton.target = self
-        messageButton.action = #selector(openMessageTab)
         message.preferredMaxLayoutWidth = tableWidth
         let messageRow = NSStackView(views: [message, messageButton])
         messageRow.orientation = .vertical
         messageRow.alignment = .leading
-        messageRow.spacing = 6
+        messageRow.spacing = Space.related
 
         let top = NSStackView(views: [tableBox, addRemove, messageRow])
         top.orientation = .vertical
         top.alignment = .leading
         top.spacing = 0
-        top.setCustomSpacing(8, after: addRemove)
+        top.setCustomSpacing(Space.related, after: addRemove)
         messageRow.isHidden = true
         self.messageRow = messageRow
         topView = top
@@ -80,11 +76,7 @@ final class PairsPane: SettingsPane, NSTableViewDataSource, NSTableViewDelegate,
         hideRow(of: roundMessage)
         addGroupSpacing()
         addRow(nil, footnote("Removing a pair leaves its entries in mite. Pairs are saved in \(FavoritesStore.displayPath)."))
-        let reveal = NSButton(title: "Show Config File in Finder", target: self, action: #selector(revealConfig))
-        reveal.bezelStyle = .push
-        reveal.controlSize = .small
-        reveal.font = NSFont.systemFont(ofSize: NSFont.smallSystemFontSize)
-        addRow(nil, reveal)
+        addRow(nil, Components.smallButton("Show Config File in Finder", target: self, action: #selector(revealConfig)))
     }
 
     private func buildTable() {
@@ -98,7 +90,7 @@ final class PairsPane: SettingsPane, NSTableViewDataSource, NSTableViewDelegate,
         table.addTableColumn(name)
         table.addTableColumn(detail)
         table.style = .fullWidth
-        table.rowHeight = 22
+        table.rowHeight = Layout.tableRow
         table.usesAlternatingRowBackgroundColors = true
         table.allowsMultipleSelection = true
         table.columnAutoresizingStyle = .lastColumnOnlyAutoresizingStyle
@@ -122,20 +114,16 @@ final class PairsPane: SettingsPane, NSTableViewDataSource, NSTableViewDelegate,
     }
 
     private func buildEmptyState() {
-        emptyTitle.font = NSFont.boldSystemFont(ofSize: NSFont.systemFontSize)
         emptyText.alignment = .center
-        emptyText.textColor = .secondaryLabelColor
-        emptyText.preferredMaxLayoutWidth = 300
-        emptyButton.bezelStyle = .push
-        emptyButton.target = self
-        emptyButton.action = #selector(emptyAction(_:))
+        emptyText.textColor = Palette.secondaryText
+        emptyText.preferredMaxLayoutWidth = Layout.emptyStateText
         for view in [emptyTitle, emptyText, emptyButton] {
             emptyState.addArrangedSubview(view)
         }
         emptyState.orientation = .vertical
         emptyState.alignment = .centerX
-        emptyState.spacing = 6
-        emptyState.setCustomSpacing(12, after: emptyText)
+        emptyState.spacing = Space.related
+        emptyState.setCustomSpacing(Space.group, after: emptyText)
     }
 
     private func buildAddRemove() {
@@ -144,8 +132,8 @@ final class PairsPane: SettingsPane, NSTableViewDataSource, NSTableViewDelegate,
         addRemove.segmentCount = 2
         addRemove.setImage(NSImage(systemSymbolName: "plus", accessibilityDescription: "Add Pair"), forSegment: 0)
         addRemove.setImage(NSImage(systemSymbolName: "minus", accessibilityDescription: "Remove Pair"), forSegment: 1)
-        addRemove.setWidth(26, forSegment: 0)
-        addRemove.setWidth(26, forSegment: 1)
+        addRemove.setWidth(Layout.addRemoveSegment, forSegment: 0)
+        addRemove.setWidth(Layout.addRemoveSegment, forSegment: 1)
         addRemove.setToolTip("Remove the selected pair from the menu (⌫)", forSegment: 1)
         addRemove.target = self
         addRemove.action = #selector(addRemoveClicked(_:))
@@ -229,7 +217,7 @@ final class PairsPane: SettingsPane, NSTableViewDataSource, NSTableViewDelegate,
         } else {
             let detail = detailText(for: pair)
             field.stringValue = detail.text
-            field.textColor = .secondaryLabelColor
+            field.textColor = Palette.secondaryText
             field.toolTip = detail.tooltip
         }
         return cell
@@ -248,8 +236,8 @@ final class PairsPane: SettingsPane, NSTableViewDataSource, NSTableViewDelegate,
         cell.addSubview(field)
         cell.textField = field
         NSLayoutConstraint.activate([
-            field.leadingAnchor.constraint(equalTo: cell.leadingAnchor, constant: 4),
-            field.trailingAnchor.constraint(equalTo: cell.trailingAnchor, constant: -4),
+            field.leadingAnchor.constraint(equalTo: cell.leadingAnchor, constant: Space.cellInset),
+            field.trailingAnchor.constraint(equalTo: cell.trailingAnchor, constant: -Space.cellInset),
             field.centerYAnchor.constraint(equalTo: cell.centerYAnchor),
         ])
         return cell
@@ -478,7 +466,7 @@ final class PairsPane: SettingsPane, NSTableViewDataSource, NSTableViewDelegate,
         messageButton.title = tab?.title ?? ""
         messageButton.isHidden = tab == nil
         message.stringValue = text ?? ""
-        message.textColor = isError ? .systemRed : .secondaryLabelColor
+        Components.style(message, isError: isError)
         messageRow?.isHidden = text == nil
         fitWindow()
     }
