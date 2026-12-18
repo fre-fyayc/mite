@@ -1,12 +1,14 @@
 import AppKit
 
 enum SettingsTab: Int, CaseIterable {
+    case general
     case connection
     case pairs
     case workingTime
 
     var title: String {
         switch self {
+        case .general: "General"
         case .connection: "Connection"
         case .pairs: "Pairs"
         case .workingTime: "Working Time"
@@ -15,6 +17,7 @@ enum SettingsTab: Int, CaseIterable {
 
     var symbol: String {
         switch self {
+        case .general: "gearshape"
         case .connection: "person.crop.circle"
         case .pairs: "list.bullet"
         case .workingTime: "clock"
@@ -27,14 +30,17 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, @unc
     var onCatalogUpdated: (([MiteProject], [MiteService]) -> Void)?
     /// Called after any setting is saved, so the menu bar can update.
     var onConfigChanged: (() -> Void)?
+    /// Called when the global shortcut is turned on or off. Returns false when it could not be registered.
+    var onShortcutChanged: ((Bool) -> Bool)?
 
+    private let general = GeneralPane()
     private let connection = ConnectionPane()
     private let pairs = PairsPane()
     private let workingTime = WorkingTimePane()
     private let tabs = SettingsTabsController()
     private var didPlace = false
 
-    private var panes: [SettingsPane] { [connection, pairs, workingTime] }
+    private var panes: [SettingsPane] { [general, connection, pairs, workingTime] }
 
     init() {
         let window = NSWindow(
@@ -58,6 +64,11 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, @unc
             pane.onConfigChanged = { [weak self] in self?.onConfigChanged?() }
         }
         pairs.onShowTab = { [weak self] tab in self?.select(tab) }
+        general.onShortcutChanged = { [weak self] on in
+            if self?.onShortcutChanged?(on) == false {
+                self?.general.showShortcutTaken()
+            }
+        }
         connection.onCatalogLoaded = { [weak self] projects, services in
             self?.pairs.updateCatalog(projects: projects, services: services)
             self?.onCatalogUpdated?(projects, services)

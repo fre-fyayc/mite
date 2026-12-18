@@ -31,6 +31,9 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
     private var tick: Timer?
     private var reminderShowing = false
     private var poll: Timer?
+    private lazy var shortcut = GlobalShortcut { [weak self] in
+        self?.statusItem.button?.performClick(nil)
+    }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.mainMenu = MainMenu.make(target: self, settings: #selector(showSettings))
@@ -47,6 +50,9 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
         }
         statusItem.menu = menu
         workday = WorkdayStore.load()
+        if (try? FavoritesStore.load())?.globalShortcut ?? true {
+            shortcut.setEnabled(true)
+        }
         updateStatusItem()
         NSWorkspace.shared.notificationCenter.addObserver(
             self,
@@ -375,6 +381,9 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
             let controller = SettingsWindowController()
             controller.onCatalogUpdated = { [weak self] projects, services in
                 self?.applyCatalog(projects: projects, services: services)
+            }
+            controller.onShortcutChanged = { [weak self] on in
+                self?.shortcut.setEnabled(on) ?? false
             }
             controller.onConfigChanged = { [weak self] in
                 self?.keyIsStored = Keychain.load() != nil
@@ -1025,6 +1034,9 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
             if tracker.minutesAlready > 0 {
                 lines.append("\(tracker.minutesAlready) min already saved")
             }
+        }
+        if config.globalShortcut {
+            lines.append("Open this menu with \(GlobalShortcut.display)")
         }
         button.toolTip = lines.isEmpty ? "mite" : lines.joined(separator: "\n")
         syncTick()

@@ -18,6 +18,8 @@ struct AppConfig: Codable, Equatable {
     var reminderFromUnlock = false
     /// Leave 30 minutes out of working time for lunch once the day passes 6 hours.
     var lunchBreak = false
+    /// Control-Option-M opens the menu from any app.
+    var globalShortcut = true
     /// Daily target for the working-time clock. The menu bar turns red after this many minutes.
     var standardMinutes: Int?
     /// Pair that receives the unbooked difference. Both ids are set together.
@@ -34,6 +36,7 @@ struct AppConfig: Codable, Equatable {
         startReminder: Bool = true,
         reminderFromUnlock: Bool = false,
         lunchBreak: Bool = false,
+        globalShortcut: Bool = true,
         standardMinutes: Int? = nil,
         differenceProjectId: Int? = nil,
         differenceServiceId: Int? = nil
@@ -45,6 +48,7 @@ struct AppConfig: Codable, Equatable {
         self.startReminder = startReminder
         self.reminderFromUnlock = reminderFromUnlock
         self.lunchBreak = lunchBreak
+        self.globalShortcut = globalShortcut
         self.standardMinutes = standardMinutes
         self.differenceProjectId = differenceProjectId
         self.differenceServiceId = differenceServiceId
@@ -59,6 +63,7 @@ struct AppConfig: Codable, Equatable {
         startReminder = try container.decodeIfPresent(Bool.self, forKey: .startReminder) ?? true
         reminderFromUnlock = try container.decodeIfPresent(Bool.self, forKey: .reminderFromUnlock) ?? false
         lunchBreak = try container.decodeIfPresent(Bool.self, forKey: .lunchBreak) ?? false
+        globalShortcut = try container.decodeIfPresent(Bool.self, forKey: .globalShortcut) ?? true
         standardMinutes = nil
         differenceProjectId = nil
         differenceServiceId = nil
@@ -251,6 +256,9 @@ enum FavoritesStore {
         }
         if config.lunchBreak {
             object["lunchBreak"] = true
+        }
+        if !config.globalShortcut {
+            object["globalShortcut"] = false
         }
         if let standardMinutes = config.standardMinutes, standardMinutes > 0 {
             object["standardMinutes"] = standardMinutes
