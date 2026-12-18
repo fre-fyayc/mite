@@ -204,14 +204,15 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
         guard let workday, connected else { return }
         // Less than a minute cannot produce a difference, so there is nothing to load yet.
         guard workday.elapsed(at: now) >= 60 else { return }
-        guard differenceIsLoaded(now: now) else {
-            let title = differenceError(now: now) == nil
+        let difference = difference(for: workday, now: now)
+        guard difference.isLoaded else {
+            let title = difference.error == nil
                 ? "Loading the difference…"
                 : "The difference could not be loaded"
             menu.addItem(disabled(title))
             return
         }
-        let gap = currentGapMinutes(now: now)
+        let gap = difference.gapMinutes(lunchBreak: config.lunchBreak)
         guard gap > 0 else { return }
         guard let pair = config.differencePair else {
             menu.addItem(action("Choose a pair for the difference…", #selector(showSettings)))
@@ -607,8 +608,10 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
         guard keyIsStored else { return nil }
         guard let config = try? FavoritesStore.load(), !config.account.isEmpty, let pair = config.differencePair else { return nil }
         guard isPairAvailable(pair) else { return nil }
-        guard differenceIsLoaded(now: now) else { return nil }
-        let gap = currentGapMinutes(now: now, afterFinish: true)
+        guard let workday else { return nil }
+        let difference = difference(for: workday, now: now)
+        guard difference.isLoaded else { return nil }
+        let gap = difference.gapMinutes(lunchBreak: config.lunchBreak, afterFinish: true, increment: config.activeRoundUpMinutes)
         guard gap > 0 else { return nil }
         return ("Stop and add \(gap) min", menuTitle(for: pair))
     }
@@ -714,26 +717,21 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
     private func writeDifference(thenClear: Bool) {
         guard !isBusy, let workday else { return }
         let now = Date()
-        guard differenceIsLoaded(now: now) else { return }
+        let difference = difference(for: workday, now: now)
+        guard difference.isLoaded else { return }
         guard let client = makeClient() else { return }
         guard let config = try? FavoritesStore.load(), let pair = config.differencePair else {
             presentSettings()
             return
         }
         guard isPairAvailable(pair) else { return }
-        let today = WorkdayMath.dayString(from: now)
-        let includeTracker = workday.day == today
-        let entries = entriesForDifference(now: now)
-        let gap = WorkdayMath.gapMinutes(
-            elapsed: workday.counted(at: now, lunchBreak: config.lunchBreak),
-            bookedMinutes: WorkdayMath.bookedMinutes(entries: entries, tracker: includeTracker ? tracker : nil, now: now)
-        )
+        let gap = difference.gapMinutes(lunchBreak: config.lunchBreak)
         guard gap > 0 else { return }
         let existing = WorkdayMath.differenceEntry(
-            in: entries,
+            in: difference.entries,
             projectId: pair.projectId,
             serviceId: pair.serviceId,
-            runningId: includeTracker ? tracker?.entryId : nil
+            runningId: difference.liveTracker?.entryId
         )
         let day = workday.day
         beginTrackingChange()
@@ -802,27 +800,6 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
         refreshPastEntries()
     }
 
-    /// `afterFinish` measures against the minutes Stop leaves once it has finished the project timer.
-    private func currentGapMinutes(now: Date, afterFinish: Bool = false) -> Int {
-        guard let workday else { return 0 }
-        let includeTracker = workday.day == WorkdayMath.dayString(from: now)
-        let entries = entriesForDifference(now: now)
-        let booked: Int
-        if afterFinish, includeTracker {
-            booked = WorkdayMath.bookedMinutesAfterFinish(
-                entries: entries,
-                tracker: tracker,
-                pausedEntryId: workday.pausedEntryId,
-                increment: (try? FavoritesStore.load())?.activeRoundUpMinutes,
-                now: now
-            )
-        } else {
-            booked = WorkdayMath.bookedMinutes(entries: entries, tracker: includeTracker ? tracker : nil, now: now)
-        }
-        let lunchBreak = (try? FavoritesStore.load())?.lunchBreak ?? false
-        return WorkdayMath.gapMinutes(elapsed: workday.counted(at: now, lunchBreak: lunchBreak), bookedMinutes: booked)
-    }
-
     /// Tells the Stop warning what happens to project time.
     private func projectTimerStopNote() -> String? {
         let rounds = (try? FavoritesStore.load())?.activeRoundUpMinutes != nil
@@ -841,22 +818,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
         todayList.isLoaded(for: WorkdayMath.dayString(from: now))
     }
 
-    private func entriesForDifference(now: Date) -> [TodayEntry] {
-        guard let workday else { return [] }
-        if workday.day == WorkdayMath.dayString(from: now) { return todayIsCurrent(now: now) ? todayList.entries : [] }
-        return pastList.day == workday.day ? pastList.entries : []
-    }
-
-    private func differenceIsLoaded(now: Date) -> Bool {
-        guard let workday else { return false }
-        if workday.day == WorkdayMath.dayString(from: now) { return todayIsCurrent(now: now) }
-        return pastList.isLoaded(for: workday.day)
-    }
-
-    private func differenceError(now: Date) -> String? {
-        guard let workday else { return nil }
-        if workday.day == WorkdayMath.dayString(from: now) { return todayList.error }
-        return pastList.error
+    private func difference(for workday: Workday, now: Date) -> WorkdayDifference {
+        WorkdayDifference(workday: workday, today: todayList, past: pastList, tracker: tracker, now: now)
     }
 
     private func makeClient() -> MiteClient? {
