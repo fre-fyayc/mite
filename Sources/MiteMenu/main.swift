@@ -37,12 +37,12 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
         menu.autoenablesItems = false
         menu.delegate = self
         if let button = statusItem.button {
-            let symbol = NSImage.SymbolConfiguration(pointSize: 14, weight: .regular)
+            let symbol = NSImage.SymbolConfiguration(pointSize: Layout.statusSymbol, weight: .regular)
             if let image = NSImage(systemSymbolName: "timer", accessibilityDescription: "mite")?.withSymbolConfiguration(symbol) {
                 image.isTemplate = true
                 button.image = image
             }
-            button.font = NSFont.monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
+            button.font = Typography.clock
             button.toolTip = "mite"
         }
         statusItem.menu = menu
@@ -535,10 +535,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
     }
 
     private func confirmStopWorkday(now: Date) -> WorkdayStopChoice {
-        activateApp()
         let offer = stopAndAddOffer(now: now)
-        let alert = NSAlert()
-        alert.messageText = "Stop working time for today?"
         var text: String
         if let offer {
             text = "Stop leaves the time already counted, and this day cannot be resumed. \(offer.button) writes that difference to \(offer.pair) and clears the clock."
@@ -548,14 +545,12 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
         if let note = projectTimerStopNote() {
             text += " " + note
         }
-        alert.informativeText = text
-        alert.alertStyle = .warning
+        let alert = Components.alert("Stop working time for today?", message: text, style: .warning)
         alert.addButton(withTitle: "Stop Working Time").hasDestructiveAction = true
         if let offer {
             alert.addButton(withTitle: offer.button)
         }
         alert.addButton(withTitle: "Cancel")
-        alert.window.level = .floating
         let response = alert.runModal()
         if response == .alertFirstButtonReturn { return .stop }
         if offer != nil, response == .alertSecondButtonReturn { return .stopAndAdd }
@@ -645,14 +640,10 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
         reminderShowing = true
         let start = firstLogon(now: Date())
         let time = DateFormatter.localizedString(from: start, dateStyle: .none, timeStyle: .short)
-        activateApp()
-        let alert = NSAlert()
-        alert.messageText = "Start working time?"
-        alert.informativeText = "You first logged on at \(time). Working time counts from then."
+        let alert = Components.alert("Start working time?", message: "You first logged on at \(time). Working time counts from then.")
         alert.addButton(withTitle: "Start from \(time)")
         alert.addButton(withTitle: "Later")
         alert.addButton(withTitle: "Not Today")
-        alert.window.level = .floating
         let response = alert.runModal()
         reminderShowing = false
         // The state may have changed while the dialog was open, for example a start from the menu.
@@ -972,7 +963,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
     private func updateStatusItem() {
         normalizeWorkdayClock()
         guard let button = statusItem.button else { return }
-        let font = button.font ?? NSFont.monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
+        let font = button.font ?? Typography.clock
         if isBusy {
             button.contentTintColor = nil
             button.attributedTitle = NSAttributedString(string: "")
@@ -998,9 +989,9 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
             button.title = ""
             button.attributedTitle = NSAttributedString(string: text, attributes: [
                 .font: font,
-                .foregroundColor: NSColor.systemRed,
+                .foregroundColor: Palette.overtime,
             ])
-            button.contentTintColor = .systemRed
+            button.contentTintColor = Palette.overtime
         } else {
             var parts: [String] = []
             if let workdayText { parts.append(workdayText) }
@@ -1041,13 +1032,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
 
     /// `title` says what failed. mite's or the system's message goes in the body.
     private func presentError(_ error: Error, title: String) {
-        activateApp()
-        let alert = NSAlert()
-        alert.messageText = title
-        alert.informativeText = error.localizedDescription
-        alert.alertStyle = .warning
-        alert.window.level = .floating
-        alert.runModal()
+        Components.alert(title, message: error.localizedDescription, style: .warning).runModal()
     }
 }
 
