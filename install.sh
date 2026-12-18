@@ -3,7 +3,8 @@ set -euo pipefail
 
 cd "$(dirname "$0")"
 
-swift build -c release
+swift build -c release --arch arm64
+BIN="$(swift build -c release --arch arm64 --show-bin-path)"
 
 APP="$HOME/Applications/Mite Menu.app"
 mkdir -p "$APP/Contents/MacOS"
@@ -17,7 +18,7 @@ if pgrep -x "Mite Menu" >/dev/null; then
   done
 fi
 
-cp .build/release/MiteMenu "$APP/Contents/MacOS/Mite Menu"
+cp "$BIN/MiteMenu" "$APP/Contents/MacOS/Mite Menu"
 cat > "$APP/Contents/Info.plist" << 'EOF'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

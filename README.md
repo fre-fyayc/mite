@@ -55,7 +55,7 @@ Pairs are not chosen in two steps. Each menu row is one project and one service.
 
 ## Requirements
 
-- macOS 13 or later
+- macOS 14 or later on Apple silicon
 - Swift, from the Xcode Command Line Tools
 - A mite user with API access turned on
 
