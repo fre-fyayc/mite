@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- Stopwatch body and crown. The stem reaches into the body, so no gap shows. -->
+  <circle cx="512" cy="560" r="270" fill="#FFFFFF"/>
+  <rect x="490" y="240" width="44" height="70" fill="#FFFFFF"/>
+  <rect x="452" y="186" width="120" height="68" rx="20" fill="#FFFFFF"/>
+</svg>
