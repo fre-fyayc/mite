@@ -500,16 +500,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
         beginTrackingChange()
         Task {
             do {
-                if increment > 0 {
-                    try await client.finish(
-                        entryId: running.entryId,
-                        minutesAlready: running.minutesAlready,
-                        since: running.since,
-                        roundUpTo: increment
-                    )
-                } else {
-                    try await client.pause(entryId: running.entryId)
-                }
+                try await client.finish(running, roundUpTo: increment)
                 let day = WorkdayMath.dayString(from: Date())
                 let today = try? await client.today()
                 DispatchQueue.main.async {
@@ -649,16 +640,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
         Task {
             do {
                 if let running {
-                    if increment > 0 {
-                        try await client.finish(
-                            entryId: running.entryId,
-                            minutesAlready: running.minutesAlready,
-                            since: running.since,
-                            roundUpTo: increment
-                        )
-                    } else {
-                        try await client.pause(entryId: running.entryId)
-                    }
+                    try await client.finish(running, roundUpTo: increment)
                 } else if let pausedEntryId, increment > 0 {
                     let entries = try await client.today()
                     if let entry = entries.first(where: { $0.id == pausedEntryId }), !entry.locked {

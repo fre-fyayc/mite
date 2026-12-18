@@ -195,6 +195,16 @@ struct MiteClient {
         }
     }
 
+    /// Finishes a running timer. Without an increment this is a plain pause.
+    func finish(_ running: TrackerSnapshot, roundUpTo increment: Int) async throws {
+        try await finish(
+            entryId: running.entryId,
+            minutesAlready: running.minutesAlready,
+            since: running.since,
+            roundUpTo: increment
+        )
+    }
+
     private func mapEntries(_ data: Data) throws -> [TodayEntry] {
         let entries = try decode([TimeEntryBox].self, from: data).map(\.timeEntry)
         // Parse each date once, not on every comparison.
