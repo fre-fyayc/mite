@@ -133,4 +133,6 @@ Done on 2026-12-18, one commit each:
   Menu items and alert buttons use title case. While the config file cannot be read, the menu offers "Show Config
   File in Finder".
 
-H4 is built as story P1 in `docs/STORIES.md`. Still open: M1, M3, M4, M5, L2, L3.
+H4 is built as story P1 in `docs/STORIES.md`. Also done: M1 (section headers and subtitles, macOS 14 minimum),
+M3 and M4 (`h:mm` in the menu bar, `+0:12` past the daily hours), M5 (the time dims while saving), L2 (⌃⌥M and
+1 to 9 in the menu), and L3 (a lock on locked entries). Nothing from this review is open.
