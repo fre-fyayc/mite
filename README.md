@@ -9,19 +9,19 @@ Version 0.6.
 ### Set up once
 
 1. [Install the app](#install-the-app) and add it to your login items.
-2. Click the timer icon in the menu bar and choose **Connect…**. Enter your mite subdomain and API key.
-3. Choose **Add pair…** for each project and service you book often, such as **Customer — Consulting**.
-4. Choose **Daily hours…**. Enter your daily hours, such as `8`, and choose the pair that receives the difference between working time and booked time.
+2. Click the timer icon in the menu bar and choose **Connect…**. Enter your mite subdomain and API key, then choose **Connect**.
+3. In the **Pairs** tab, choose a project and a service, then **Add Pair**. Do this for each one you book often, such as **Customer — Consulting**.
+4. In the **Working Time** tab, enter your daily hours, such as `8`, and choose the pair that receives the difference between working time and booked time. Settings save as you change them. Open Settings again any time with **Settings…** in the menu.
 
 ### Every day
 
-1. **Log on.** On a weekday, mite menu asks whether to start working time. Choose **Start**. You can also choose **Start working time** from the menu.
+1. **Log on.** On a weekday, mite menu asks whether to start working time. Choose **Start**. You can also choose **Start Working Time** from the menu.
 2. **Start a task.** Click the timer icon and pick a pair. Type a ticket id or a short note and press Return. The project timer runs in mite.
 3. **Switch tasks.** Pick another pair. The running task pauses on its own.
-4. **Take a break.** Choose **Pause working time**. The project timer pauses with it. Choose **Resume working time** to continue both. For lunch, you can turn on **Deduct 30 min lunch break** once and let the clock run.
+4. **Take a break.** Choose **Pause Working Time**. The project timer pauses with it. Choose **Resume Working Time** to continue both. For lunch, you can turn on **Deduct a 30-minute lunch break after 6 hours** in Settings once and let the clock run.
 5. **Continue a task.** Choose it under **Today**. It keeps its note.
 6. **Finish a task.** Choose **Finish**. The whole entry is rounded up to the next 15 minutes.
-7. **End the day.** Choose **Stop working time**. If the clock is ahead of the booked time, choose **Stop and add N min** to book the difference.
+7. **End the day.** Choose **Stop Working Time**. If the clock is ahead of the booked time, choose **Stop and Add N min** to book the difference.
 
 ## What's new in 0.6
 
@@ -49,7 +49,7 @@ Click the timer icon in the menu bar and pick a saved pair, such as **Customer �
 
 **Pause** stops the run and leaves the minutes mite has counted. The entry stays under **Today**. Choose it to continue the same note and the same project. A coffee break does not add a full block. Starting another pair, or another entry from today, pauses the running one the same way.
 
-**Round up to 15 minutes** is a menu switch. When it is on, **Finish · 30 min** is the block written when the task is done. One second through 15:00 becomes 15 minutes, and 15:01 becomes 30. That total includes time already saved on the entry. The menu bar still shows only the current run. When the switch is off, **Stop** saves the exact minutes.
+**Round the whole entry up to 15 minutes** is a switch in the **Pairs** tab of Settings. When it is on, **Finish · 30 min** is the block written when the task is done. One second through 15:00 becomes 15 minutes, and 15:01 becomes 30. That total includes time already saved on the entry. The menu bar still shows only the current run. When the switch is off, **Stop** saves the exact minutes.
 
 Pairs are not chosen in two steps. Each menu row is one project and one service. The same project can be saved again with a different service.
 
@@ -98,17 +98,17 @@ Choose **Mite Menu** and confirm.
 1. In mite, open your user menu, allow API access, save, and copy the API key.
 2. In the menu-bar app, choose **Connect…**.
 3. Enter the account subdomain (`your-account` from `https://your-account.mite.de`) and the API key.
-4. Choose **Save connection**. The app loads your active projects and services.
+4. Choose **Connect**. The app loads your active projects and services.
 
 The API key is stored in the macOS Keychain. It is not written into this repository or into the config file.
 
 ## Pairs
 
-**Add pair** asks for a project and a service, then appends one row. The suggested label is `Customer — Service` when the project has a customer, and `Project — Service` when it does not.
+**Add Pair** in the **Pairs** tab of Settings takes the chosen project and service and appends one row. The suggested label is `Customer — Service` when the project has a customer, and `Project — Service` when it does not.
 
-The list lives in `~/.config/mite-menu/config.json`, outside this repository. **Open config** reveals that file in Finder. The menu reads it every time it opens, so you can rename, reorder, or remove rows in any editor.
+The list lives in `~/.config/mite-menu/config.json`, outside this repository. **Show Config File in Finder** in the **Pairs** tab reveals that file. When the file cannot be read, the menu offers the same item. The menu reads it every time it opens, so you can rename, reorder, or remove rows in any editor.
 
-Use **Add pair** so the app writes each project and service id from your account. `your-account` is the subdomain from `your-account.mite.de`. The numbers below only show the shape of the file. They are not real mite ids.
+Use **Add Pair** so the app writes each project and service id from your account. `your-account` is the subdomain from `your-account.mite.de`. The numbers below only show the shape of the file. They are not real mite ids.
 
 ```json
 {
@@ -127,9 +127,9 @@ Use **Add pair** so the app writes each project and service id from your account
 
 Each pair has a `label`, a `projectId`, and a `serviceId`. The same project can appear twice when it uses two services.
 
-Leave out `roundUpMinutes`, or set it to `0`, to store the exact tracked minutes. Any positive number is the block size. The menu switch turns rounding off with `"roundUpOff": true` and keeps your block size, so turning it on again restores it. If no block size is set, it writes `15`.
+Leave out `roundUpMinutes`, or set it to `0`, to store the exact tracked minutes. Any positive number is the block size. The rounding switch turns rounding off with `"roundUpOff": true` and keeps your block size, so turning it on again restores it. If no block size is set, it writes `15`.
 
-The menu switch **Remind me to start working time** is on by default. On a weekday, the first time you log on, unlock the screen, or wake the Mac, mite menu asks whether to start working time if today's clock has not started. **Start** counts from that first log-on, even if you answer later. **Later** asks again at the next unlock or wake. **Not today** stays quiet until tomorrow. Starting working time from the menu also counts as an answer. Turning the switch off writes `"startReminder": false`. By default the first log-on is the moment you open the lid or wake the Mac. In **Daily hours…**, under **Morning reminder**, choose **Unlocking the screen** to count from the unlock instead. That writes `"reminderFromUnlock": true`.
+**Ask to start working time on weekdays**, in the **Working Time** tab of Settings, is on by default. On a weekday, the first time you log on, unlock the screen, or wake the Mac, mite menu asks whether to start working time if today's clock has not started. **Start** counts from that first log-on, even if you answer later. **Later** asks again at the next unlock or wake. **Not today** stays quiet until tomorrow. Starting working time from the menu also counts as an answer. Turning the switch off writes `"startReminder": false`. By default the first log-on is the moment you open the lid or wake the Mac. In the **Working Time** tab, set **Count from** to **Unlocking the screen** to count from the unlock instead. That writes `"reminderFromUnlock": true`.
 
 `standardMinutes` and the difference ids belong to working time, described below. Leave them out to skip both.
 
@@ -139,15 +139,15 @@ A pair whose project or service is no longer active is shown as unavailable.
 
 The project timer tracks one mite entry. Working time is the whole day. It does not round.
 
-**Start working time** begins the day. **Pause working time** is a break. A running project timer pauses with it, without rounding. **Resume working time** continues a pause and starts that project timer again, unless another timer was started during the break or the entry was locked or deleted. **Stop working time** asks first. Stop ends the day. It also ends project work: a running project timer is finished like **Finish**, and an entry paused with working time is rounded the same way. Without rounding, the timer just stops. The time already counted stays on the clock, and that day cannot be resumed. When the clock is at least one minute ahead of the minutes already booked, and a pair is chosen for the difference, the warning also offers **Stop and add N min**. That writes the exact gap to the pair and clears the clock. If booked time is already at least the clock, the warning is only Stop. If the write fails, the clock stays so the difference can be added from the menu. The clock is the time of day. It keeps running while the Mac is idle, asleep, or shut down, and while this app is not open. Closing the notebook sleeps the Mac. The closed time is counted when it wakes. Quit does not end the day, so choose Stop when the day is done. After 10 hours and 45 minutes the clock stops at that time, and later time is left out, including time the Mac spent asleep. The menu then says stopped at 10:45. Resume on the same day continues past that limit, until you choose Stop. The time already counted is kept.
+**Start Working Time** begins the day. **Pause Working Time** is a break. A running project timer pauses with it, without rounding. **Resume Working Time** continues a pause and starts that project timer again, unless another timer was started during the break or the entry was locked or deleted. **Stop Working Time** asks first. Stop ends the day. It also ends project work: a running project timer is finished like **Finish**, and an entry paused with working time is rounded the same way. Without rounding, the timer just stops. The time already counted stays on the clock, and that day cannot be resumed. When the clock is at least one minute ahead of the minutes already booked, and a pair is chosen for the difference, the warning also offers **Stop and Add N min**. That writes the exact gap to the pair and clears the clock. If booked time is already at least the clock, the warning is only Stop. If the write fails, the clock stays so the difference can be added from the menu. The clock is the time of day. It keeps running while the Mac is idle, asleep, or shut down, and while this app is not open. Closing the notebook sleeps the Mac. The closed time is counted when it wakes. Quit does not end the day, so choose Stop when the day is done. After 10 hours and 45 minutes the clock stops at that time, and later time is left out, including time the Mac spent asleep. The menu then says stopped at 10:45. Resume on the same day continues past that limit, until you choose Stop. The time already counted is kept.
 
-**Deduct 30 min lunch break** is a menu switch, off by default. When it is on, 30 minutes are left out of working time each day that passes 6 hours, so the clock can run through lunch. The time waits at 6:00 for half an hour and then continues: 8:30 on the clock counts as 8:00. Pauses you take yourself are not credited, so they come off in addition. The daily target, overtime, and the difference use the shorter time. Entries in mite are not changed, so a project timer that runs through lunch keeps those minutes. The 10:45 limit still applies to the full clock, which then shows 10:15. The switch applies to the clock on screen right away, including a stopped day. It writes `"lunchBreak": true`.
+**Deduct a 30-minute lunch break after 6 hours**, in the **Working Time** tab of Settings, is off by default. When it is on, 30 minutes are left out of working time each day that passes 6 hours, so the clock can run through lunch. The time waits at 6:00 for half an hour and then continues: 8:30 on the clock counts as 8:00. Pauses you take yourself are not credited, so they come off in addition. The daily target, overtime, and the difference use the shorter time. Entries in mite are not changed, so a project timer that runs through lunch keeps those minutes. The 10:45 limit still applies to the full clock, which then shows 10:15. The switch applies to the clock on screen right away, including a stopped day. It writes `"lunchBreak": true`.
 
-The menu bar shows this time in front of the project timer. Choose **Daily hours…** and enter a target, for example `8` or `7:30`. After that long, the time turns red.
+The menu bar shows this time in front of the project timer. In the **Working Time** tab of Settings, enter **Daily hours**, for example `8` or `7:30`. After that long, the time turns red.
 
 Booked project time can be shorter than the day. Choose the pair that should receive the difference, then choose **Add 18 min to Customer — Service**. The minutes are exact. mite stores them on that pair with the note `Working time`. Choosing it again the same day adds any new difference to that entry.
 
-When Stop leaves the clock, that day stays in the menu until you start the next one, including after you open the Mac the next morning. The difference is written on that day. **Start working time** then begins the new day. **Stop and add** clears the clock once the entry is saved, so the next start can begin the same calendar day.
+When Stop leaves the clock, that day stays in the menu until you start the next one, including after you open the Mac the next morning. The difference is written on that day. **Start Working Time** then begins the new day. **Stop and Add** clears the clock once the entry is saved, so the next start can begin the same calendar day.
 
 ```json
 "standardMinutes": 480,

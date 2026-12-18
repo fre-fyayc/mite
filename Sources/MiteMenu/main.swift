@@ -94,7 +94,11 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
         } catch {
             menu.addItem(disabled("Config file could not be read"))
             menu.addItem(disabled(error.localizedDescription))
-            addFooter(connected: false)
+            let reveal = NSMenuItem(title: "Show Config File in Finder", action: #selector(revealConfig), keyEquivalent: "")
+            reveal.target = self
+            menu.addItem(reveal)
+            menu.addItem(.separator())
+            addFooter(connected: false, hasPairs: false)
             return
         }
 
@@ -120,7 +124,9 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
         }
 
         if config.pairs.isEmpty {
-            menu.addItem(disabled(connected ? "No pairs yet" : "Not connected"))
+            menu.addItem(connected
+                ? action("Add a Pair…", #selector(showPairsSettings))
+                : action("Connect…", #selector(showConnectionSettings)))
         } else {
             for pair in config.pairs {
                 let title = menuTitle(for: pair)
@@ -139,28 +145,28 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
         }
 
         menu.addItem(.separator())
-        addFooter(connected: connected)
+        addFooter(connected: connected, hasPairs: !config.pairs.isEmpty)
     }
 
     private func addWorkday(config: AppConfig, connected: Bool) {
         let now = Date()
         menu.addItem(disabled(workdayHeader(config: config, now: now)))
         if let workday, WorkdayMath.isPast(workday, now: now), workday.phase != .running {
-            menu.addItem(action("Start working time", #selector(startWorkday)))
+            menu.addItem(action("Start Working Time", #selector(startWorkday)))
         } else {
             switch workday?.phase {
             case .running:
-                menu.addItem(action("Pause working time", #selector(pauseWorkday)))
-                menu.addItem(action("Stop working time", #selector(stopWorkday)))
+                menu.addItem(action("Pause Working Time", #selector(pauseWorkday)))
+                menu.addItem(action("Stop Working Time", #selector(stopWorkday)))
             case .paused:
-                menu.addItem(action("Resume working time", #selector(startWorkday)))
-                menu.addItem(action("Stop working time", #selector(stopWorkday)))
+                menu.addItem(action("Resume Working Time", #selector(startWorkday)))
+                menu.addItem(action("Stop Working Time", #selector(stopWorkday)))
             case .stopped where workday?.dayFinished != true:
-                menu.addItem(action("Resume working time", #selector(startWorkday)))
+                menu.addItem(action("Resume Working Time", #selector(startWorkday)))
             case .stopped:
                 break
             case nil:
-                menu.addItem(action("Start working time", #selector(startWorkday)))
+                menu.addItem(action("Start Working Time", #selector(startWorkday)))
             }
         }
         addDifference(config: config, connected: connected, now: now)
@@ -216,7 +222,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
         let gap = difference.gapMinutes(lunchBreak: config.lunchBreak)
         guard gap > 0 else { return }
         guard let pair = config.differencePair else {
-            menu.addItem(action("Choose a pair for the difference…", #selector(showSettings)))
+            menu.addItem(action("Choose a Pair for the Difference…", #selector(showDifferenceSettings)))
             return
         }
         let title = "Add \(gap) min to \(menuTitle(for: pair))"
@@ -254,16 +260,6 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
         return item
     }
 
-    private var roundingEnabled: Bool {
-        (try? FavoritesStore.load())?.activeRoundUpMinutes != nil
-    }
-
-    private var roundingTitle: String {
-        let increment = (try? FavoritesStore.load())?.roundUpMinutes ?? 0
-        let minutes = increment > 0 ? increment : 15
-        return "Round up to \(minutes) minutes"
-    }
-
     private func finishTitle(for tracker: TrackerSnapshot, increment: Int) -> String {
         let minutes = MinuteRounding.ceil(already: tracker.minutesAlready, since: tracker.since, increment: increment)
         guard minutes > 0 else { return "Finish" }
@@ -283,41 +279,19 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
         return String(text.prefix(limit - 1)) + "…"
     }
 
-    private func addFooter(connected: Bool) {
-        let connect = NSMenuItem(
-            title: connected ? "Add pair…" : "Connect…",
-            action: #selector(showSettings),
-            keyEquivalent: ""
-        )
-        connect.target = self
-        menu.addItem(connect)
+    /// Settings and Quit only. Everyday switches live in Settings, so the menu stays about tracking time.
+    private func addFooter(connected: Bool, hasPairs: Bool) {
+        if !connected, hasPairs {
+            let connect = NSMenuItem(title: "Connect…", action: #selector(showConnectionSettings), keyEquivalent: "")
+            connect.target = self
+            menu.addItem(connect)
+        }
 
-        let open = NSMenuItem(title: "Open config", action: #selector(openConfig), keyEquivalent: "")
-        open.target = self
-        menu.addItem(open)
+        let settings = NSMenuItem(title: "Settings…", action: #selector(showSettings), keyEquivalent: ",")
+        settings.target = self
+        menu.addItem(settings)
 
-        let hours = NSMenuItem(title: "Daily hours…", action: #selector(showSettings), keyEquivalent: "")
-        hours.target = self
-        menu.addItem(hours)
-
-        let rounding = NSMenuItem(title: roundingTitle, action: #selector(toggleRoundUp), keyEquivalent: "")
-        rounding.target = self
-        rounding.state = roundingEnabled ? .on : .off
-        menu.addItem(rounding)
-
-        let lunch = NSMenuItem(title: "Deduct 30 min lunch break", action: #selector(toggleLunchBreak), keyEquivalent: "")
-        lunch.target = self
-        lunch.state = ((try? FavoritesStore.load())?.lunchBreak ?? false) ? .on : .off
-        lunch.toolTip = "Leaves 30 minutes out of working time after 6 hours. Project time in mite is not changed."
-        menu.addItem(lunch)
-
-        let reminder = NSMenuItem(title: "Remind me to start working time", action: #selector(toggleStartReminder), keyEquivalent: "")
-        reminder.target = self
-        reminder.state = ((try? FavoritesStore.load())?.startReminder ?? true) ? .on : .off
-        reminder.toolTip = "On weekdays, ask at the first log-on or unlock when working time has not started."
-        menu.addItem(reminder)
-
-        let quit = NSMenuItem(title: "Quit", action: #selector(quit), keyEquivalent: "q")
+        let quit = NSMenuItem(title: "Quit mite menu", action: #selector(quit), keyEquivalent: "q")
         quit.target = self
         menu.addItem(quit)
     }
@@ -341,8 +315,25 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
     }
 
     @objc private func showSettings() {
+        openSettings(tab: nil)
+    }
+
+    @objc private func showConnectionSettings() {
+        openSettings(tab: .connection)
+    }
+
+    @objc private func showPairsSettings() {
+        openSettings(tab: .pairs)
+    }
+
+    @objc private func showDifferenceSettings() {
+        openSettings(tab: .workingTime)
+    }
+
+    /// Opens Settings after the menu has closed.
+    private func openSettings(tab: SettingsTab?) {
         DispatchQueue.main.async { [weak self] in
-            self?.presentSettings()
+            self?.presentSettings(tab: tab)
         }
     }
 
@@ -364,50 +355,13 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
         settings?.show(projects: projects, services: services, tab: tab)
     }
 
-    @objc private func openConfig() {
+    /// Offered when the config file cannot be read, so it can be fixed.
+    @objc private func revealConfig() {
         do {
             try FavoritesStore.ensureFile()
             NSWorkspace.shared.activateFileViewerSelecting([FavoritesStore.fileURL])
         } catch {
             presentError(error, title: "Couldn’t show the config file")
-        }
-    }
-
-    @objc private func toggleRoundUp() {
-        do {
-            var config = try FavoritesStore.load()
-            if config.activeRoundUpMinutes != nil {
-                config.roundUpOff = true
-            } else {
-                config.roundUpOff = false
-                if (config.roundUpMinutes ?? 0) <= 0 {
-                    config.roundUpMinutes = 15
-                }
-            }
-            try FavoritesStore.save(config)
-        } catch {
-            presentError(error, title: "Couldn’t save the setting")
-        }
-    }
-
-    @objc private func toggleLunchBreak() {
-        do {
-            var config = try FavoritesStore.load()
-            config.lunchBreak.toggle()
-            try FavoritesStore.save(config)
-            updateStatusItem()
-        } catch {
-            presentError(error, title: "Couldn’t save the setting")
-        }
-    }
-
-    @objc private func toggleStartReminder() {
-        do {
-            var config = try FavoritesStore.load()
-            config.startReminder.toggle()
-            try FavoritesStore.save(config)
-        } catch {
-            presentError(error, title: "Couldn’t save the setting")
         }
     }
 
@@ -596,7 +550,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
         }
         alert.informativeText = text
         alert.alertStyle = .warning
-        alert.addButton(withTitle: "Stop working time").hasDestructiveAction = true
+        alert.addButton(withTitle: "Stop Working Time").hasDestructiveAction = true
         if let offer {
             alert.addButton(withTitle: offer.button)
         }
@@ -618,7 +572,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
         guard difference.isLoaded else { return nil }
         let gap = difference.gapMinutes(lunchBreak: config.lunchBreak, afterFinish: true, increment: config.activeRoundUpMinutes)
         guard gap > 0 else { return nil }
-        return ("Stop and add \(gap) min", menuTitle(for: pair))
+        return ("Stop and Add \(gap) min", menuTitle(for: pair))
     }
 
     /// Sleep does not pause the clock. Waking applies the 10:45 limit if it passed while the Mac was closed.
@@ -697,7 +651,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
         alert.informativeText = "You first logged on at \(time). Working time counts from then."
         alert.addButton(withTitle: "Start from \(time)")
         alert.addButton(withTitle: "Later")
-        alert.addButton(withTitle: "Not today")
+        alert.addButton(withTitle: "Not Today")
         alert.window.level = .floating
         let response = alert.runModal()
         reminderShowing = false

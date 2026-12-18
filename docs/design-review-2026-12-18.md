@@ -117,3 +117,20 @@ Fix: keep the time and dim it, or show the new state at once (optimistic) and ro
 3. M2 (alert titles and destructive button): small.
 4. H3 (Settings tabs), then H4 (Pairs tab) after a `ux-design` pass.
 5. M1, M3, M4, M5 as one "status item" pass. M1 depends on deciding the macOS 14 or 14.4 deployment target.
+
+## Outcome
+
+Done on 2026-12-18, one commit each:
+
+- **H1:** `MainMenu.swift` adds App (Settings… ⌘,, Quit ⌘Q), Edit, and Window menus.
+- **M2:** each error alert's title says what failed. The Stop alert asks "Stop working time for today?" and marks
+  Stop as destructive.
+- **H3:** Settings has three tabs: Connection, Pairs, and Working Time (`SettingsPane` and one file per tab).
+  Changes apply at once and messages show inline. Each tab sizes to its content, and Settings opens with no field
+  focused. `MiteMenu --snapshot-settings <folder>` renders each tab in light and dark mode.
+- **H2 + L1:** the menu footer is down to Settings… and Quit mite menu, plus Connect… while not connected. The
+  switches moved to Settings. "Choose a Pair for the Difference…", "Add a Pair…", and "Connect…" open the right tab.
+  Menu items and alert buttons use title case. While the config file cannot be read, the menu offers "Show Config
+  File in Finder".
+
+Still open: H4 (manage pairs in Settings), M1, M3, M4, M5, L2, L3.
