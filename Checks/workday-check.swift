@@ -292,6 +292,43 @@ private func dayEntriesBelongToOneDay() {
     checkEqual(list.entries, [entry], "apply keeps the entries")
 }
 
+private func differenceUsesTheClocksDay() {
+    let start = date(2026, 11, 18, 8, 0)
+    let now = date(2026, 11, 18, 10, 0)
+    let clock = Workday.started(now: start, calendar: calendar)
+    let booked = TodayEntry(id: 1, minutes: 60, note: "", headline: "A", locked: false)
+    let running = TrackerSnapshot(entryId: 2, since: date(2026, 11, 18, 9, 53), minutesAlready: 0, headline: "B", note: "")
+
+    var notLoaded = WorkdayDifference(workday: clock, today: DayEntries(), past: DayEntries(), tracker: running, now: now, calendar: calendar)
+    check(!notLoaded.isLoaded, "today's difference waits for today's entries")
+    checkEqual(notLoaded.entries, [], "no entries before loading")
+    notLoaded.today.error = "failed"
+    checkEqual(notLoaded.error, "failed", "today's error is shown for today's clock")
+
+    var today = DayEntries()
+    today.apply([booked], day: "2026-11-18")
+    let loaded = WorkdayDifference(workday: clock, today: today, past: DayEntries(), tracker: running, now: now, calendar: calendar)
+    check(loaded.isLoaded, "today's difference is loaded")
+    checkEqual(loaded.gapMinutes(lunchBreak: false), 120 - 60 - 7, "gap counts the running timer")
+    checkEqual(loaded.gapMinutes(lunchBreak: false, afterFinish: true, increment: 15), 120 - 60 - 15, "gap after finish rounds the running timer")
+    checkEqual(loaded.gapMinutes(lunchBreak: false, afterFinish: true, increment: nil), 120 - 60 - 7, "gap after finish without rounding")
+
+    let nextDay = date(2026, 11, 19, 9, 0)
+    let stopped = clock.stopping(at: now)
+    let stale = WorkdayDifference(workday: stopped, today: today, past: DayEntries(), tracker: running, now: nextDay, calendar: calendar)
+    check(!stale.isToday, "yesterday's clock is not today")
+    check(!stale.isLoaded, "yesterday's difference waits for that day's entries")
+    check(stale.liveTracker == nil, "today's timer does not count for yesterday")
+    var past = DayEntries(day: "2026-11-18")
+    past.apply([booked], day: "2026-11-18")
+    let pastLoaded = WorkdayDifference(workday: stopped, today: DayEntries(), past: past, tracker: running, now: nextDay, calendar: calendar)
+    check(pastLoaded.isLoaded, "yesterday's entries are loaded")
+    checkEqual(pastLoaded.gapMinutes(lunchBreak: false, afterFinish: true, increment: 15), 120 - 60, "yesterday's gap ignores today's timer")
+
+    let long = WorkdayDifference(workday: clock, today: DayEntries(), past: DayEntries(), tracker: nil, now: date(2026, 11, 18, 15, 0), calendar: calendar)
+    checkEqual(long.gapMinutes(lunchBreak: true), 7 * 60 - 30, "gap leaves lunch out")
+}
+
 @main
 struct WorkdayCheck {
     static func main() {
@@ -312,6 +349,7 @@ struct WorkdayCheck {
         stopRoundsTheProjectTimer()
         morningReminder()
         dayEntriesBelongToOneDay()
+        differenceUsesTheClocksDay()
         do {
             try clockFileRoundTrip()
             try pausedProjectIsKeptUntilResume()
