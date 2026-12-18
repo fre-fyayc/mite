@@ -42,12 +42,8 @@ Calm, direct, brief. Talk to "you". Say "click", "choose". Errors say what happe
 | Connect | Check the account and API key against mite and load projects and services | log in, sign in, save connection |
 | Add the difference | Book the difference on the chosen pair | book gap, fill up |
 
-## Naming problems found in the app today
+## Naming fixes
 
-1. **The project timer's Stop.** With rounding off, the menu calls the project timer's pause **Stop**
-   (`main.swift`, `rebuildMenu`). **Stop** also means ending working time for the day, which cannot be resumed.
-   Fix: always say **Pause** for the project timer.
-2. **Task.** The README says "Start a task", "Finish a task". The app says **entry** and **pair**. Fix: change the
-   README to entry.
-3. **Clock.** The Working Time tab says "The menu-bar clock turns red". Fix: "Working time in the menu bar turns red
-   after this time."
+Fixed on 2026-12-18: the project timer's pause is always **Pause** (it said **Stop** with rounding off), the README
+says **entry** where it said task, and the Working Time tab says "Working time in the menu bar" where it said
+"menu-bar clock".

@@ -23,7 +23,7 @@ final class WorkingTimePane: SettingsPane, NSTextFieldDelegate {
 
         addRow("Daily hours:", hoursField)
         addRow(nil, hoursMessage)
-        addRow(nil, footnote("The menu-bar clock turns red after this time. Leave it empty for no target."))
+        addRow(nil, footnote("Working time in the menu bar turns red after this time. Leave it empty for no target."))
         addRow("Add the difference to:", differencePopup)
         addRow(nil, footnote("The time worked but not booked on projects goes to this pair, in exact minutes, with the note “Working time”."))
         addGroupSpacing()

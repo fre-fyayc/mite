@@ -16,11 +16,11 @@ Version 0.6.
 ### Every day
 
 1. **Log on.** On a weekday, mite menu asks whether to start working time. Choose **Start**. You can also choose **Start Working Time** from the menu.
-2. **Start a task.** Click the timer icon and pick a pair. Type a ticket id or a short note and press Return. The project timer runs in mite.
-3. **Switch tasks.** Pick another pair. The running task pauses on its own.
+2. **Start an entry.** Click the timer icon and pick a pair. Type a ticket id or a short note and press Return. The project timer runs in mite.
+3. **Switch entries.** Pick another pair. The running entry pauses on its own.
 4. **Take a break.** Choose **Pause Working Time**. The project timer pauses with it. Choose **Resume Working Time** to continue both. For lunch, you can turn on **Deduct a 30-minute lunch break after 6 hours** in Settings once and let the clock run.
-5. **Continue a task.** Choose it under **Today**. It keeps its note.
-6. **Finish a task.** Choose **Finish**. The whole entry is rounded up to the next 15 minutes.
+5. **Continue an entry.** Choose it under **Today**. It keeps its note.
+6. **Finish an entry.** Choose **Finish**. The whole entry is rounded up to the next 15 minutes.
 7. **End the day.** Choose **Stop Working Time**. If the clock is ahead of the booked time, choose **Stop and Add N min** to book the difference.
 
 ## What's new in 0.6
@@ -49,7 +49,7 @@ Click the timer icon in the menu bar and pick a saved pair, such as **Customer �
 
 **Pause** stops the run and leaves the minutes mite has counted. The entry stays under **Today**. Choose it to continue the same note and the same project. A coffee break does not add a full block. Starting another pair, or another entry from today, pauses the running one the same way.
 
-**Round the whole entry up to 15 minutes** is a switch in the **Pairs** tab of Settings. When it is on, **Finish · 30 min** is the block written when the task is done. One second through 15:00 becomes 15 minutes, and 15:01 becomes 30. That total includes time already saved on the entry. The menu bar still shows only the current run. When the switch is off, **Stop** saves the exact minutes.
+**Round the whole entry up to 15 minutes** is a switch in the **Pairs** tab of Settings. When it is on, **Finish · 30 min** is the block written when the entry is done. One second through 15:00 becomes 15 minutes, and 15:01 becomes 30. That total includes time already saved on the entry. The menu bar still shows only the current run. When the switch is off, the menu offers only **Pause**, which saves the exact minutes.
 
 Pairs are not chosen in two steps. Each menu row is one project and one service. The same project can be saved again with a different service.
 

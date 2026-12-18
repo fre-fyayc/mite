@@ -118,7 +118,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
                 menu.addItem(action("Pause", #selector(pauseTimer)))
                 menu.addItem(action(finishTitle(for: tracker, increment: increment), #selector(finishTimer)))
             } else {
-                menu.addItem(action("Stop", #selector(pauseTimer)))
+                menu.addItem(action("Pause", #selector(pauseTimer)))
             }
             menu.addItem(.separator())
         }
