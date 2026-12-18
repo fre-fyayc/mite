@@ -2,13 +2,13 @@
 
 A small macOS menu-bar timer for [mite](https://mite.de). It replaces the part of mite.nano that does not fit this workflow: a short list of customer-or-project plus service pairs, then a ticket or note, then the timer starts.
 
-Version 0.6.
+Version 0.7.
 
 ## Quick start
 
 ### Set up once
 
-1. [Install the app](#install-the-app) and add it to your login items.
+1. [Install the app](#install-the-app). In Settings (⌘,), under **General**, turn on **Open mite menu at login**.
 2. Click the timer icon in the menu bar and choose **Connect…**. Enter your mite subdomain and API key, then choose **Connect**.
 3. In the **Pairs** tab, click **+**, choose a project and a service, and choose **Add Pair**. Do this for each one you book often, such as **Customer — Consulting**.
 4. In the **Working Time** tab, enter your daily hours, such as `8`, and choose the pair that receives the difference between working time and booked time. Settings save as you change them. Open Settings again any time with **Settings…** in the menu.
@@ -22,6 +22,18 @@ Version 0.6.
 5. **Continue an entry.** Choose it under **Today**. It keeps its note.
 6. **Finish an entry.** Choose **Finish**. The whole entry is rounded up to the next 15 minutes.
 7. **End the day.** Choose **Stop Working Time**. If the clock is ahead of the booked time, choose **Stop and Add N min** to book the difference.
+
+## What's new in 0.7
+
+**Settings, rebuilt.** Settings has four tabs: General, Connection, Pairs, and Working Time. Changes save as you make them. In **Pairs**, rename, drag to reorder, remove, and add pairs, each with Edit > Undo. No more editing the config file by hand.
+
+**A calmer menu bar.** The time shows hours and minutes, such as `7:05`, so it no longer ticks every second or changes width. Past your daily hours it shows how far, such as `8:12 +0:12`, as well as turning red. While a change goes to mite, the time dims instead of disappearing.
+
+**A clearer menu.** The menu has sections: Working Time, Project Timer, Pairs, and Today. Details such as the note and the lunch break sit under each line. While the menu is open, **1** to **9** start the first nine pairs. Locked entries show a lock.
+
+**Faster to reach.** **⌃⌥M** opens the menu from any app. **Open mite menu at login** is a switch in Settings. Copy and paste work in the note prompt and in Settings.
+
+**An app icon**, and macOS 14 or later on Apple silicon.
 
 ## What's new in 0.6
 
@@ -81,17 +93,9 @@ The script builds the app, replaces **Mite Menu**, and opens it. If the timer is
 
 The app is saved as **Mite Menu** inside the Applications folder in your home folder. In Finder, choose **Go → Home**, then open **Applications**. Double-click **Mite Menu** to start it later. The timer stays in the menu bar at the top of the screen.
 
-To start it every time you log in:
+To start it every time you log in, open Settings (⌘, or **Settings…** in the menu), choose **General**, and turn on **Open mite menu at login**. If macOS asks for approval, choose **Open Login Items Settings** and turn on Mite Menu there.
 
-1. Open **System Settings → General → Login Items & Extensions**.
-2. Under **Open at Login**, click **+**.
-3. Press **Command-Shift-G**, paste the path below, and press Return.
-
-```text
-~/Applications/Mite Menu.app
-```
-
-Choose **Mite Menu** and confirm.
+**⌃⌥M** opens the menu from any app. Turn it off in the same tab if another app uses that shortcut.
 
 ## Connect once
 
@@ -150,7 +154,7 @@ The project timer tracks one mite entry. Working time is the whole day. It does 
 
 **Deduct a 30-minute lunch break after 6 hours**, in the **Working Time** tab of Settings, is off by default. When it is on, 30 minutes are left out of working time each day that passes 6 hours, so the clock can run through lunch. The time waits at 6:00 for half an hour and then continues: 8:30 on the clock counts as 8:00. Pauses you take yourself are not credited, so they come off in addition. The daily target, overtime, and the difference use the shorter time. Entries in mite are not changed, so a project timer that runs through lunch keeps those minutes. The 10:45 limit still applies to the full clock, which then shows 10:15. The switch applies to the clock on screen right away, including a stopped day. It writes `"lunchBreak": true`.
 
-The menu bar shows this time in front of the project timer. In the **Working Time** tab of Settings, enter **Daily hours**, for example `8` or `7:30`. After that long, the time turns red.
+The menu bar shows this time in hours and minutes, in front of the project timer. Seconds show in the open menu. In the **Working Time** tab of Settings, enter **Daily hours**, for example `8` or `7:30`. After that long, the time turns red and shows how far past it you are, such as `8:12 +0:12`.
 
 Booked project time can be shorter than the day. Choose the pair that should receive the difference, then choose **Add 18 min to Customer — Service**. The minutes are exact. mite stores them on that pair with the note `Working time`. Choosing it again the same day adds any new difference to that entry.
 
