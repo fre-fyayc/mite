@@ -346,7 +346,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
         }
     }
 
-    private func presentSettings() {
+    private func presentSettings(tab: SettingsTab? = nil) {
         if !keyIsStored || !catalogLoaded {
             warmCredentials(refreshTrackerIfNeeded: false)
         }
@@ -355,9 +355,13 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
             controller.onCatalogUpdated = { [weak self] projects, services in
                 self?.applyCatalog(projects: projects, services: services)
             }
+            controller.onConfigChanged = { [weak self] in
+                self?.keyIsStored = Keychain.load() != nil
+                self?.updateStatusItem()
+            }
             settings = controller
         }
-        settings?.show(projects: projects, services: services)
+        settings?.show(projects: projects, services: services, tab: tab)
     }
 
     @objc private func openConfig() {
@@ -722,7 +726,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
         guard difference.isLoaded else { return }
         guard let client = makeClient() else { return }
         guard let config = try? FavoritesStore.load(), let pair = config.differencePair else {
-            presentSettings()
+            presentSettings(tab: .workingTime)
             return
         }
         guard isPairAvailable(pair) else { return }
@@ -1093,7 +1097,9 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
     }
 }
 
-if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil {
+if let index = CommandLine.arguments.firstIndex(of: "--snapshot-settings"), CommandLine.arguments.indices.contains(index + 1) {
+    SettingsSnapshot.run(to: URL(fileURLWithPath: CommandLine.arguments[index + 1]))
+} else if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil {
     let app = NSApplication.shared
     let controller = AppController()
     app.delegate = controller
