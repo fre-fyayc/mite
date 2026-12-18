@@ -29,7 +29,16 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
     private var pastEpoch = 0
     private var isBusy = false
     private var tick: Timer?
-    private var reminderShowing = false
+    private lazy var reminder: StartReminder = {
+        let reminder = StartReminder()
+        reminder.canAsk = { [weak self] in self?.isBusy == false }
+        reminder.currentWorkday = { [weak self] now in
+            self?.normalizeWorkdayClock(now: now)
+            return self?.workday
+        }
+        reminder.start = { [weak self] from in self?.store(Workday.started(now: from)) }
+        return reminder
+    }()
     private var poll: Timer?
     private lazy var shortcut = GlobalShortcut { [weak self] in
         self?.statusItem.button?.performClick(nil)
@@ -72,7 +81,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
             name: NSNotification.Name("com.apple.screenIsUnlocked"),
             object: nil
         )
-        noteLogon(fromWake: true)
+        reminder.noteLogon(fromWake: true)
         DispatchQueue.main.async { [weak self] in
             self?.warmCredentials(refreshTrackerIfNeeded: true)
         }
@@ -477,7 +486,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
             next = Workday.started(now: now)
         }
         store(next)
-        markReminderHandled(now: now)
+        reminder.markHandled(now: now)
         if let entryToResume {
             resumeProjectTimer(entryId: entryToResume)
         }
@@ -613,90 +622,11 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
     @objc private func systemDidWake(_ notification: Notification) {
         normalizeWorkdayClock()
         updateStatusItem()
-        noteLogon(fromWake: true)
+        reminder.noteLogon(fromWake: true)
     }
 
     @objc private func userDidLogOn(_ notification: Notification) {
-        noteLogon()
-    }
-
-    // MARK: Morning reminder
-
-    private enum ReminderKey {
-        static let firstLogonDay = "firstLogonDay"
-        static let firstLogonAt = "firstLogonAt"
-        static let handledDay = "startReminderHandledDay"
-    }
-
-    /// Saves the first log-on of the day, then asks to start working time when the reminder applies.
-    /// `fromWake` is a launch or wake, which can happen on the lock screen. When the reminder counts from the unlock, those are skipped while the screen is locked, and the unlock notification follows.
-    private func noteLogon(fromWake: Bool = false, now: Date = Date()) {
-        if fromWake, screenIsLocked(), (try? FavoritesStore.load())?.reminderFromUnlock == true {
-            return
-        }
-        let defaults = UserDefaults.standard
-        let today = WorkdayMath.dayString(from: now)
-        if defaults.string(forKey: ReminderKey.firstLogonDay) != today {
-            defaults.set(today, forKey: ReminderKey.firstLogonDay)
-            defaults.set(now, forKey: ReminderKey.firstLogonAt)
-        }
-        DispatchQueue.main.async { [weak self] in
-            self?.offerStartReminder()
-        }
-    }
-
-    private func screenIsLocked() -> Bool {
-        guard let session = CGSessionCopyCurrentDictionary() as? [String: Any] else { return false }
-        return session["CGSSessionScreenIsLocked"] as? Bool ?? false
-    }
-
-    private func firstLogon(now: Date) -> Date {
-        let defaults = UserDefaults.standard
-        guard defaults.string(forKey: ReminderKey.firstLogonDay) == WorkdayMath.dayString(from: now),
-              let date = defaults.object(forKey: ReminderKey.firstLogonAt) as? Date,
-              date <= now
-        else { return now }
-        return date
-    }
-
-    private func markReminderHandled(now: Date) {
-        UserDefaults.standard.set(WorkdayMath.dayString(from: now), forKey: ReminderKey.handledDay)
-    }
-
-    private func reminderApplies(now: Date) -> Bool {
-        guard !isBusy, !reminderShowing else { return false }
-        normalizeWorkdayClock(now: now)
-        return WorkdayMath.shouldRemindToStart(
-            workday: workday,
-            now: now,
-            handledDay: UserDefaults.standard.string(forKey: ReminderKey.handledDay),
-            enabled: (try? FavoritesStore.load())?.startReminder ?? true
-        )
-    }
-
-    private func offerStartReminder() {
-        guard reminderApplies(now: Date()) else { return }
-        reminderShowing = true
-        let start = firstLogon(now: Date())
-        let time = DateFormatter.localizedString(from: start, dateStyle: .none, timeStyle: .short)
-        let alert = Components.alert("Start working time?", message: "You first logged on at \(time). Working time counts from then.")
-        alert.addButton(withTitle: "Start from \(time)")
-        alert.addButton(withTitle: "Later")
-        alert.addButton(withTitle: "Not Today")
-        let response = alert.runModal()
-        reminderShowing = false
-        // The state may have changed while the dialog was open, for example a start from the menu.
-        let now = Date()
-        switch response {
-        case .alertFirstButtonReturn:
-            guard reminderApplies(now: now) else { return }
-            store(Workday.started(now: firstLogon(now: now)))
-            markReminderHandled(now: now)
-        case .alertThirdButtonReturn:
-            markReminderHandled(now: now)
-        default:
-            break
-        }
+        reminder.noteLogon()
     }
 
     @objc private func bookDifference() {
