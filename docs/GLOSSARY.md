@@ -21,6 +21,7 @@ Calm, direct, brief. Talk to "you". Say "click", "choose". Errors say what happe
 | Working time | The whole day's clock, separate from the project timer | workday, attendance, clock (in UI text) |
 | Daily hours | The working-time target for one day, such as 8 or 7:30 | standard hours, target minutes |
 | Difference | Working time that is not booked on any entry yet | gap, unbooked time |
+| Times | Start, breaks, and end of the day, saved as the note of one entry with 0 minutes | attendance, timestamps, clock times |
 | Lunch break | 30 minutes left out of working time after 6 hours | lunch deduction |
 | Morning reminder | The question on the first log-on of a weekday: start working time? | start reminder |
 | Settings | The Settings window, with the tabs Connection, Pairs, and Working Time | Preferences, config |

@@ -27,6 +27,11 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
     /// Entries of an earlier day whose clock is still on screen.
     private var pastList = DayEntries()
     private var pastEpoch = 0
+    /// Recent days' times and whether mite has them.
+    private var timesLog = TimesLogStore.load()
+    private var isSendingTimes = false
+    /// The last try to send the times failed. The menu says so until one succeeds.
+    private var timesFailed = false
     private var isBusy = false
     private var tick: Timer?
     private lazy var reminder: StartReminder = {
@@ -36,7 +41,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
             self?.normalizeWorkdayClock(now: now)
             return self?.workday
         }
-        reminder.start = { [weak self] from in self?.store(Workday.started(now: from)) }
+        reminder.start = { [weak self] from in self?.startNewWorkday(at: from) }
         return reminder
     }()
     private var poll: Timer?
@@ -87,6 +92,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
         }
         let timer = Timer(timeInterval: 30, repeats: true) { [weak self] _ in
             self?.normalizeWorkdayClock()
+            self?.syncTimes()
             self?.refreshTracker()
             self?.updateStatusItem()
         }
@@ -170,6 +176,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
         if workday != nil {
             let parts = workdayParts(config: config, now: now)
             menu.addItem(info(parts.clock, subtitle: parts.state))
+            addTimes(config: config)
         }
         if let workday, WorkdayMath.isPast(workday, now: now), workday.phase != .running {
             menu.addItem(action("Start Working Time", #selector(startWorkday)))
@@ -191,6 +198,12 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
         }
         addDifference(config: config, connected: connected, now: now)
         menu.addItem(.separator())
+    }
+
+    /// The day's start, breaks, and end, when they are saved in mite.
+    private func addTimes(config: AppConfig) {
+        guard config.timesPair != nil, let workday, let times = timesLog.day(workday.day) else { return }
+        menu.addItem(info(times.note, subtitle: times.isUnsent && timesFailed ? ["not saved in mite yet"] : []))
     }
 
     /// One line for the menu-bar tooltip.
@@ -266,7 +279,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
             menu.addItem(disabled(todayList.error ?? "Loading today…"))
             return
         }
-        let rows = todayList.entries.filter { $0.id != runningId }
+        let rows = todayList.entries.filter { $0.id != runningId && !timesLog.entryIds.contains($0.id) }
         if rows.isEmpty {
             menu.addItem(disabled(runningId == nil ? "Nothing tracked today" : "Nothing else today"))
             return
@@ -397,6 +410,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
             controller.onConfigChanged = { [weak self] in
                 self?.keyIsStored = Keychain.load() != nil
                 self?.updateStatusItem()
+                self?.syncTimes()
             }
             settings = controller
         }
@@ -475,21 +489,25 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
         if let workday, workday.dayFinished, !WorkdayMath.isPast(workday, now: now) {
             return
         }
-        let next: Workday
         var entryToResume: Int?
         if let workday, workday.phase == .running || !WorkdayMath.isPast(workday, now: now) {
             if workday.phase == .paused {
                 entryToResume = workday.pausedEntryId
             }
-            next = workday.resuming(at: now)
+            store(workday.resuming(at: now))
         } else {
-            next = Workday.started(now: now)
+            startNewWorkday(at: now)
         }
-        store(next)
         reminder.markHandled(now: now)
         if let entryToResume {
             resumeProjectTimer(entryId: entryToResume)
         }
+    }
+
+    /// A clock started again on a day that was already cleared keeps that day's times.
+    private func startNewWorkday(at start: Date) {
+        let earlier = timesLog.finishedSpans(on: WorkdayMath.dayString(from: start), before: start)
+        store(Workday.started(now: start, earlier: earlier))
     }
 
     /// Pausing working time also pauses a running project timer, since no project work happens outside working time.
@@ -682,6 +700,52 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
             presentError(error, title: "Couldn’t save working time")
         }
         updateStatusItem()
+        syncTimes()
+    }
+
+    /// Records the clock's times and sends every day mite does not have yet. It never touches the project timer and
+    /// shows no alert: without a network the times stay in the log and the 30-second poll tries again.
+    private func syncTimes() {
+        guard let config = try? FavoritesStore.load(), let pair = config.timesPair else { return }
+        if let workday {
+            var next = timesLog
+            next.record(workday, now: Date())
+            applyTimesLog(next)
+        }
+        let unsent = timesLog.unsent
+        guard !unsent.isEmpty, !isSendingTimes, keyIsStored, let client = try? MiteClient.make() else { return }
+        isSendingTimes = true
+        Task {
+            var sent: [(times: TimesLog.Day, entryId: Int)] = []
+            var failed = false
+            for times in unsent {
+                do {
+                    let id = try await client.saveTimes(times, projectId: pair.projectId, serviceId: pair.serviceId)
+                    sent.append((times, id))
+                } catch {
+                    failed = true
+                }
+            }
+            let results = sent
+            let anyFailed = failed
+            DispatchQueue.main.async {
+                var next = self.timesLog
+                for result in results {
+                    next.markSent(day: result.times.day, entryId: result.entryId, note: result.times.note)
+                }
+                self.applyTimesLog(next)
+                self.isSendingTimes = false
+                self.timesFailed = anyFailed
+                // The clock may have changed while the request ran. A failure waits for the poll instead.
+                if !anyFailed { self.syncTimes() }
+            }
+        }
+    }
+
+    private func applyTimesLog(_ next: TimesLog) {
+        guard next != timesLog else { return }
+        timesLog = next
+        try? TimesLogStore.save(next)
     }
 
     private func clearWorkday() {
@@ -699,6 +763,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
         try? WorkdayStore.save(next)
         pastList = DayEntries()
         refreshPastEntries()
+        syncTimes()
     }
 
     /// Tells the Stop warning what happens to project time.
@@ -755,6 +820,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, @unc
         }
         refreshToday()
         refreshPastEntries()
+        syncTimes()
     }
 
     private func refreshCatalog() {

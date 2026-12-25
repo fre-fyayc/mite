@@ -383,10 +383,10 @@ final class PairsPane: SettingsPane, NSTableViewDataSource, NSTableViewDelegate,
     private func commit(_ newPairs: [FavoritePair], action: String, select rows: IndexSet) {
         let oldPairs = pairs
         let oldSelection = table.selectedRowIndexes
-        let difference: (project: Int?, service: Int?)
+        let oldConfig: AppConfig
         do {
             var config = try FavoritesStore.load()
-            difference = (config.differenceProjectId, config.differenceServiceId)
+            oldConfig = config
             config.pairs = newPairs
             try FavoritesStore.save(config)
         } catch {
@@ -409,11 +409,12 @@ final class PairsPane: SettingsPane, NSTableViewDataSource, NSTableViewDelegate,
         onConfigChanged?()
         updateControls()
         showMessage(nil)
-        // The difference ids stay in the config, so Undo brings the pair back with its role.
-        if let project = difference.project, let service = difference.service,
-           let lost = oldPairs.first(where: { $0.projectId == project && $0.serviceId == service }),
-           !newPairs.contains(where: { $0.projectId == project && $0.serviceId == service }) {
+        // The ids of both roles stay in the config, so Undo brings the pair back with its role.
+        let newConfig = (try? FavoritesStore.load()) ?? .empty
+        if let lost = oldConfig.differencePair, newConfig.differencePair == nil {
             showMessage("\(lost.label) received the difference. Choose another pair in Working Time.", tab: .workingTime)
+        } else if let lost = oldConfig.timesPair, newConfig.timesPair == nil {
+            showMessage("\(lost.label) received the times. Choose another pair in Working Time.", tab: .workingTime)
         }
     }
 

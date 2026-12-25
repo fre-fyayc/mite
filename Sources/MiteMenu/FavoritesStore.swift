@@ -25,6 +25,9 @@ struct AppConfig: Codable, Equatable {
     /// Pair that receives the unbooked difference. Both ids are set together.
     var differenceProjectId: Int?
     var differenceServiceId: Int?
+    /// Pair whose entry holds the day's start, breaks, and end. Both ids are set together. Nil keeps the times out of mite.
+    var timesProjectId: Int?
+    var timesServiceId: Int?
 
     static let empty = AppConfig(account: "", pairs: [])
 
@@ -39,7 +42,9 @@ struct AppConfig: Codable, Equatable {
         globalShortcut: Bool = true,
         standardMinutes: Int? = nil,
         differenceProjectId: Int? = nil,
-        differenceServiceId: Int? = nil
+        differenceServiceId: Int? = nil,
+        timesProjectId: Int? = nil,
+        timesServiceId: Int? = nil
     ) {
         self.account = account
         self.pairs = pairs
@@ -52,6 +57,8 @@ struct AppConfig: Codable, Equatable {
         self.standardMinutes = standardMinutes
         self.differenceProjectId = differenceProjectId
         self.differenceServiceId = differenceServiceId
+        self.timesProjectId = timesProjectId
+        self.timesServiceId = timesServiceId
     }
 
     init(from decoder: Decoder) throws {
@@ -76,6 +83,11 @@ struct AppConfig: Codable, Equatable {
             differenceProjectId = project
             differenceServiceId = service
         }
+        if let project = try container.decodeIfPresent(Int.self, forKey: .timesProjectId),
+           let service = try container.decodeIfPresent(Int.self, forKey: .timesServiceId) {
+            timesProjectId = project
+            timesServiceId = service
+        }
     }
 
     /// Block size used when finishing a timer. Nil when rounding is off.
@@ -87,6 +99,11 @@ struct AppConfig: Codable, Equatable {
     var differencePair: FavoritePair? {
         guard let differenceProjectId, let differenceServiceId else { return nil }
         return pairs.first { $0.projectId == differenceProjectId && $0.serviceId == differenceServiceId }
+    }
+
+    var timesPair: FavoritePair? {
+        guard let timesProjectId, let timesServiceId else { return nil }
+        return pairs.first { $0.projectId == timesProjectId && $0.serviceId == timesServiceId }
     }
 }
 
@@ -266,6 +283,10 @@ enum FavoritesStore {
         if let projectId = config.differenceProjectId, let serviceId = config.differenceServiceId {
             object["differenceProjectId"] = projectId
             object["differenceServiceId"] = serviceId
+        }
+        if let projectId = config.timesProjectId, let serviceId = config.timesServiceId {
+            object["timesProjectId"] = projectId
+            object["timesServiceId"] = serviceId
         }
         var data = try JSONSerialization.data(
             withJSONObject: object,

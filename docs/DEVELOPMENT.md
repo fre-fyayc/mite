@@ -84,6 +84,7 @@ to the front. The ids below only show the shape: use **Add Pair** so the app wri
 | `roundUpOff` | `true` turns rounding off but keeps the block size. |
 | `standardMinutes` | Daily hours in minutes. 480 is 8 hours. Missing means no target. |
 | `differenceProjectId`, `differenceServiceId` | The pair that receives the difference. |
+| `timesProjectId`, `timesServiceId` | The pair whose entry holds the day's start, breaks, and end. Missing keeps them out of mite. |
 | `lunchBreak` | `true` leaves out 30 minutes on days past 6 hours. |
 | `startReminder` | `false` turns the morning reminder off. |
 | `reminderFromUnlock` | `true` counts the day from unlocking instead of waking. |

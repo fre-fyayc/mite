@@ -1,4 +1,4 @@
-// swiftc -framework Security -o /tmp/workday-check Sources/MiteMenu/FavoritesStore.swift Sources/MiteMenu/MiteClient.swift Sources/MiteMenu/Keychain.swift Sources/MiteMenu/Workday.swift Sources/MiteMenu/WorkdayDifference.swift Sources/MiteMenu/PairList.swift Sources/MiteMenu/StatusText.swift Checks/workday-check.swift && /tmp/workday-check
+// swiftc -framework Security -o /tmp/workday-check Sources/MiteMenu/FavoritesStore.swift Sources/MiteMenu/MiteClient.swift Sources/MiteMenu/Keychain.swift Sources/MiteMenu/Workday.swift Sources/MiteMenu/WorkdayDifference.swift Sources/MiteMenu/WorkTimes.swift Sources/MiteMenu/PairList.swift Sources/MiteMenu/StatusText.swift Checks/workday-check.swift && /tmp/workday-check
 import Foundation
 
 private var failures: [String] = []
@@ -252,15 +252,105 @@ private func configKeepsWorkingTimeKeys() throws {
       "pairs": [
         { "label": "Internal — Administration", "projectId": 1002, "serviceId": 12 }
       ],
-      "standardMinutes": 480
+      "standardMinutes": 480,
+      "timesProjectId": 1002,
+      "timesServiceId": 12
     }
     """
     let config = try JSONDecoder().decode(AppConfig.self, from: Data(original.utf8))
     checkEqual(config.standardMinutes, 480, "standard minutes")
     checkEqual(config.differencePair?.label, "Internal — Administration", "difference pair")
+    checkEqual(config.timesPair?.label, "Internal — Administration", "times pair")
     let cleared = try JSONDecoder().decode(AppConfig.self, from: Data(#"{"account":"acme","pairs":[]}"#.utf8))
     check(cleared.standardMinutes == nil, "cleared hours")
     check(cleared.differencePair == nil, "cleared pair")
+}
+
+private func timesNote() throws {
+    let start = date(2026, 11, 18, 8, 12)
+    func note(_ clock: Workday) -> String? { WorkTimes.note(for: clock, calendar: calendar) }
+    let running = Workday.started(now: start, calendar: calendar)
+    checkEqual(note(running), "08:12–", "times while running")
+    let paused = running.pausing(at: date(2026, 11, 18, 12, 5))
+    checkEqual(note(paused), "08:12–, Pause 12:05–", "times while paused")
+    let resumed = paused.resuming(at: date(2026, 11, 18, 12, 40))
+    checkEqual(note(resumed), "08:12–, Pause 12:05–12:40", "times after a break")
+    let stopped = resumed.stopping(at: date(2026, 11, 18, 17, 3))
+    checkEqual(note(stopped), "08:12–17:03, Pause 12:05–12:40", "times once stopped")
+    checkEqual(note(resumed.pausing(at: date(2026, 11, 18, 17, 3)).stopping(at: date(2026, 11, 18, 18, 0))), "08:12–17:03, Pause 12:05–12:40", "stop while paused ends at the pause")
+    let blink = running.pausing(at: start.addingTimeInterval(61)).resuming(at: start.addingTimeInterval(80))
+    checkEqual(note(blink), "08:12–", "a break within one minute is left out")
+    checkEqual(note(resumed.stoppingAtLimit()), "08:12–19:32, Pause 12:05–12:40", "the automatic stop ends after 10:45 of work")
+    let overnight = WorkdayMath.normalizing(paused, now: date(2026, 11, 19, 8, 0), calendar: calendar)
+    checkEqual(note(overnight), "08:12–12:05", "a day left paused ends at the pause")
+
+    let loaded = try WorkdayFile.workday(from: WorkdayFile.data(for: resumed))
+    checkEqual(loaded.spans, resumed.spans, "file keeps the spans")
+    let oldRunning = #"{"accumulated":0,"day":"2026-11-18","phase":"running","runningSince":"2026-11-18T08:12:00Z"}"#
+    checkEqual(note(try WorkdayFile.workday(from: Data(oldRunning.utf8))), "08:12–", "an old file that never paused knows its start")
+    let oldPaused = try WorkdayFile.workday(from: Data(#"{"accumulated":60,"day":"2026-11-18","phase":"paused"}"#.utf8))
+    check(note(oldPaused.resuming(at: start)) == nil, "an old paused file never invents a start")
+}
+
+private func timesLogKeepsUnsentDays() throws {
+    let now = date(2026, 11, 18, 17, 3)
+    let stopped = Workday.started(now: date(2026, 11, 18, 8, 12), calendar: calendar).stopping(at: now)
+    var log = TimesLog()
+    log.record(stopped, now: now, calendar: calendar)
+    checkEqual(log.unsent.map(\.note), ["08:12–17:03"], "a new day is unsent")
+    log.markSent(day: "2026-11-18", entryId: 60, note: "08:12–")
+    checkEqual(log.unsent.count, 1, "an older note does not count as sent")
+    log.markSent(day: "2026-11-18", entryId: 60, note: "08:12–17:03")
+    check(log.unsent.isEmpty, "the sent day is done")
+    checkEqual(log.entryIds, [60], "the entry is known")
+    checkEqual(try TimesLogStore.decode(TimesLogStore.encode(log)), log, "times file round trip")
+
+    let again = date(2026, 11, 18, 18, 0)
+    let restarted = Workday.started(now: again, earlier: log.finishedSpans(on: "2026-11-18", before: again), calendar: calendar)
+    checkClose(restarted.elapsed(at: again), 0, "earlier times do not count as working time again")
+    log.record(restarted, now: again, calendar: calendar)
+    checkEqual(log.unsent.map(\.note), ["08:12–, Pause 17:03–18:00"], "a restarted day keeps its start")
+    checkEqual(log.unsent.first?.entryId, 60, "a restarted day keeps its entry")
+
+    var late = TimesLog()
+    late.record(stopped, now: date(2026, 11, 19, 8, 0), calendar: calendar)
+    check(late.days.isEmpty, "an earlier day is not recorded afterwards")
+    log.record(stopped, now: date(2026, 12, 18, 8, 0), calendar: calendar)
+    check(log.days.isEmpty, "old days are dropped")
+}
+
+private func timesCalls() async {
+    var day = TimesLog.Day(day: "2026-11-18", spans: [], note: "08:12–")
+    func run(_ name: String, _ answers: [String: (Int, String)], id: Int, calls: [String]) async -> ScriptedTransport {
+        let transport = ScriptedTransport(answers)
+        do {
+            let saved = try await client(transport).saveTimes(day, projectId: 103, serviceId: 12)
+            checkEqual(saved, id, "\(name): entry")
+        } catch {
+            failures.append("\(name) failed: \(error)")
+        }
+        checkEqual(transport.calls, calls, "\(name): calls")
+        return transport
+    }
+    let list = "GET /time_entries.json?user_id=current&at=2026-11-18"
+    let created = await run("first times", [list: (200, "[]"), "POST /time_entries.json": (201, #"{"time_entry":{"id":60,"minutes":0}}"#)],
+                            id: 60, calls: [list, "POST /time_entries.json"])
+    let entry = created.sent.last?.body?["time_entry"] as? [String: Any]
+    checkEqual(entry?["minutes"] as? Int, 0, "times have no minutes")
+    checkEqual(entry?["note"] as? String, "08:12–", "times note")
+    checkEqual(entry?["date_at"] as? String, "2026-11-18", "times day")
+
+    let lost = #"[{"time_entry":{"id":61,"minutes":0,"note":"08:12–","project_id":103,"service_id":12}}]"#
+    _ = await run("lost answer", [list: (200, lost)], id: 61, calls: [list])
+
+    day.entryId = 60
+    day.note = "08:12–17:03"
+    let updated = await run("later times", ["PATCH /time_entries/60.json": (200, "{}")], id: 60, calls: ["PATCH /time_entries/60.json"])
+    let change = updated.sent.last?.body?["time_entry"] as? [String: Any]
+    checkEqual(change?.keys.sorted(), ["note"], "an update changes only the note")
+
+    _ = await run("deleted entry", [list: (200, "[]"), "PATCH /time_entries/60.json": (404, "{}"), "POST /time_entries.json": (201, #"{"time_entry":{"id":62,"minutes":0}}"#)],
+                  id: 62, calls: ["PATCH /time_entries/60.json", list, "POST /time_entries.json"])
 }
 
 private func morningReminder() {
@@ -515,11 +605,14 @@ struct WorkdayCheck {
         pairListEdits()
         statusTextIsCalm()
         runAsync(clientCalls)
+        runAsync(timesCalls)
         do {
             try clockFileRoundTrip()
             try pausedProjectIsKeptUntilResume()
             try configKeepsWorkingTimeKeys()
             try lunchBreakSetting()
+            try timesNote()
+            try timesLogKeepsUnsentDays()
         } catch {
             failures.append(error.localizedDescription)
         }

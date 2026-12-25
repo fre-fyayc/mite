@@ -17,13 +17,18 @@ struct Workday: Equatable {
     var dayFinished = false
     /// mite entry whose timer was paused together with working time. Resuming working time starts it again.
     var pausedEntryId: Int?
+    /// The stretches worked, with the breaks between them. Empty when a clock from an older version was already
+    /// paused once, so its start is not known.
+    var spans: [WorkSpan] = []
 
-    static func started(now: Date, calendar: Calendar = .current) -> Workday {
+    /// `earlier` holds stretches of the same day from before the clock was cleared. They only count for the times.
+    static func started(now: Date, earlier: [WorkSpan] = [], calendar: Calendar = .current) -> Workday {
         Workday(
             day: WorkdayMath.dayString(from: now, calendar: calendar),
             accumulated: 0,
             runningSince: now,
-            phase: .running
+            phase: .running,
+            spans: earlier + [WorkSpan(start: now)]
         )
     }
 
@@ -44,6 +49,7 @@ struct Workday: Equatable {
         copy.accumulated = elapsed(at: now)
         copy.runningSince = nil
         copy.phase = .paused
+        copy.closeSpan(at: now)
         return copy
     }
 
@@ -61,6 +67,9 @@ struct Workday: Equatable {
         copy.runningSince = now
         copy.phase = .running
         copy.pausedEntryId = nil
+        if !copy.spans.isEmpty {
+            copy.spans.append(WorkSpan(start: now))
+        }
         if copy.accumulated >= WorkdayMath.maximumDuration {
             copy.limitLifted = true
         }
@@ -69,12 +78,18 @@ struct Workday: Equatable {
 
     /// Stops a running clock at 10 hours and 45 minutes. Time after that moment is left out.
     func stoppingAtLimit() -> Workday {
-        guard phase == .running, runningSince != nil, !limitLifted else { return self }
+        guard phase == .running, let runningSince, !limitLifted else { return self }
         var copy = self
+        copy.closeSpan(at: runningSince.addingTimeInterval(max(0, WorkdayMath.maximumDuration - accumulated)))
         copy.accumulated = WorkdayMath.maximumDuration
         copy.runningSince = nil
         copy.phase = .stopped
         return copy
+    }
+
+    private mutating func closeSpan(at end: Date) {
+        guard let last = spans.indices.last, spans[last].end == nil else { return }
+        spans[last].end = max(end, spans[last].start)
     }
 }
 
@@ -325,6 +340,13 @@ enum WorkdayFile {
         if let runningSince = workday.runningSince {
             object["runningSince"] = iso.string(from: runningSince)
         }
+        if !workday.spans.isEmpty {
+            object["spans"] = workday.spans.map { span -> [String: String] in
+                var item = ["start": iso.string(from: span.start)]
+                if let end = span.end { item["end"] = iso.string(from: end) }
+                return item
+            }
+        }
         var data = try JSONSerialization.data(
             withJSONObject: object,
             options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
@@ -359,8 +381,21 @@ enum WorkdayFile {
             phase: phase,
             limitLifted: limitLifted,
             dayFinished: dayFinished,
-            pausedEntryId: phase == .paused ? pausedEntryId : nil
+            pausedEntryId: phase == .paused ? pausedEntryId : nil,
+            spans: spans(object["spans"], accumulated: accumulated, runningSince: phase == .running ? runningSince : nil)
         )
+    }
+
+    /// A file from an older version has no spans. Its start is still known while the clock was never paused.
+    private static func spans(_ value: Any?, accumulated: TimeInterval, runningSince: Date?) -> [WorkSpan] {
+        if let items = value as? [[String: String]] {
+            return items.compactMap { item in
+                guard let start = item["start"].flatMap({ iso.date(from: $0) }) else { return nil }
+                return WorkSpan(start: start, end: item["end"].flatMap { iso.date(from: $0) })
+            }
+        }
+        guard let runningSince, accumulated <= 0 else { return [] }
+        return [WorkSpan(start: runningSince)]
     }
 
     private static func seconds(_ value: Any?) -> TimeInterval? {

@@ -157,6 +157,29 @@ struct MiteClient {
         try await updateMinutes(entryId: entryId, minutes: minutes)
     }
 
+    /// Writes one day's times as the note of an entry with 0 minutes and returns the entry's id. Only the note of an
+    /// existing entry changes. An entry deleted in mite is created again.
+    func saveTimes(_ times: TimesLog.Day, projectId: Int, serviceId: Int) async throws -> Int {
+        if let id = times.entryId {
+            do {
+                try await updateNote(entryId: id, note: times.note)
+                return id
+            } catch MiteError.requestFailed(404, _) {}
+        }
+        // An earlier try may have reached mite without its answer reaching the app. Look before creating a second entry.
+        let start = times.note.prefix(6)
+        let existing = try await entries(on: times.day).first {
+            $0.projectId == projectId && $0.serviceId == serviceId && $0.minutes == 0 && !$0.locked && $0.note.hasPrefix(start)
+        }
+        if let existing {
+            if existing.note != times.note {
+                try await updateNote(entryId: existing.id, note: times.note)
+            }
+            return existing.id
+        }
+        return try await createTimeEntry(projectId: projectId, serviceId: serviceId, note: times.note, day: times.day).id
+    }
+
     func start(projectId: Int, serviceId: Int, note: String, headline: String) async throws -> TrackerSnapshot {
         let created = try await createTimeEntry(projectId: projectId, serviceId: serviceId, note: note)
         do {
@@ -288,6 +311,11 @@ struct MiteClient {
     private func updateMinutes(entryId: Int, minutes: Int) async throws {
         let payload = MinutesPayload(timeEntry: MinutesWrite(minutes: minutes))
         let body = try Self.encoder.encode(payload)
+        _ = try await request(method: "PATCH", path: "/time_entries/\(entryId).json", body: body)
+    }
+
+    private func updateNote(entryId: Int, note: String) async throws {
+        let body = try Self.encoder.encode(NotePayload(timeEntry: NoteWrite(note: note)))
         _ = try await request(method: "PATCH", path: "/time_entries/\(entryId).json", body: body)
     }
 
@@ -452,6 +480,14 @@ private struct TimeEntryWrite: Encodable {
     let note: String
     let projectId: Int
     let serviceId: Int
+}
+
+private struct NotePayload: Encodable {
+    let timeEntry: NoteWrite
+}
+
+private struct NoteWrite: Encodable {
+    let note: String
 }
 
 private struct MinutesPayload: Encodable {

@@ -1,10 +1,11 @@
 import AppKit
 
-/// Settings tab for the working-time clock: daily hours, the pair for the difference, lunch, and the morning reminder.
+/// Settings tab for the working-time clock: daily hours, the pairs for the difference and the times, lunch, and the morning reminder.
 final class WorkingTimePane: SettingsPane, NSTextFieldDelegate {
     private let hoursField = NSTextField()
     private lazy var hoursMessage = footnote("")
     private lazy var differencePopup = popup(#selector(saveDifferencePair))
+    private lazy var timesPopup = popup(#selector(saveTimesPair))
     private lazy var lunchBox = checkbox("Deduct a 30-minute lunch break after 6 hours", #selector(toggleLunchBreak))
     private lazy var reminderBox = checkbox("Ask to start working time on weekdays", #selector(toggleReminder))
     private lazy var reminderStartPopup = popup(#selector(saveReminderStart))
@@ -19,6 +20,7 @@ final class WorkingTimePane: SettingsPane, NSTextFieldDelegate {
         hoursField.action = #selector(saveHours)
         hoursField.delegate = self
         differencePopup.widthAnchor.constraint(equalToConstant: Layout.valueColumn).isActive = true
+        timesPopup.widthAnchor.constraint(equalToConstant: Layout.valueColumn).isActive = true
         reminderStartPopup.addItems(withTitles: ["Opening the lid or waking the Mac", "Unlocking the screen"])
 
         addRow("Daily hours:", hoursField)
@@ -26,6 +28,8 @@ final class WorkingTimePane: SettingsPane, NSTextFieldDelegate {
         addRow(nil, footnote("Working time in the menu bar turns red after this time. Leave it empty for no target."))
         addRow("Add the difference to:", differencePopup)
         addRow(nil, footnote("The time worked but not booked on projects goes to this pair, in exact minutes, with the note “Working time”."))
+        addRow("Save the times to:", timesPopup)
+        addRow(nil, footnote("Start, breaks, and end of the day go to one entry with 0 minutes, such as “08:12–17:03, Pause 12:05–12:40”."))
         addGroupSpacing()
         addRow("Lunch:", lunchBox)
         addRow(nil, footnote("Project time in mite is not changed."))
@@ -44,7 +48,7 @@ final class WorkingTimePane: SettingsPane, NSTextFieldDelegate {
         } else {
             hoursField.stringValue = ""
         }
-        fillDifferencePopup(config: config)
+        fillPairPopups(config: config)
         lunchBox.state = config?.lunchBreak == true ? .on : .off
         reminderBox.state = (config?.startReminder ?? true) ? .on : .off
         reminderStartPopup.selectItem(at: config?.reminderFromUnlock == true ? 1 : 0)
@@ -56,7 +60,7 @@ final class WorkingTimePane: SettingsPane, NSTextFieldDelegate {
     override func viewWillAppear() {
         super.viewWillAppear()
         // Pairs may have been added on the Pairs tab.
-        fillDifferencePopup(config: try? FavoritesStore.load())
+        fillPairPopups(config: try? FavoritesStore.load())
     }
 
     /// Saves the daily hours when the field loses focus, as well as on Return.
@@ -87,10 +91,18 @@ final class WorkingTimePane: SettingsPane, NSTextFieldDelegate {
     }
 
     @objc private func saveDifferencePair() {
-        let pair = selectedPair()
+        let pair = selectedPair(in: differencePopup)
         saveConfig(reportingIn: message) { config in
             config.differenceProjectId = pair?.projectId
             config.differenceServiceId = pair?.serviceId
+        }
+    }
+
+    @objc private func saveTimesPair() {
+        let pair = selectedPair(in: timesPopup)
+        saveConfig(reportingIn: message) { config in
+            config.timesProjectId = pair?.projectId
+            config.timesServiceId = pair?.serviceId
         }
     }
 
@@ -116,29 +128,34 @@ final class WorkingTimePane: SettingsPane, NSTextFieldDelegate {
         saveConfig(reportingIn: message) { $0.reminderFromUnlock = fromUnlock }
     }
 
-    private func fillDifferencePopup(config: AppConfig?) {
+    private func fillPairPopups(config: AppConfig?) {
         pairs = config?.pairs ?? []
-        differencePopup.removeAllItems()
+        fill(differencePopup, selecting: config?.differencePair)
+        fill(timesPopup, selecting: config?.timesPair)
+    }
+
+    private func fill(_ popup: NSPopUpButton, selecting current: FavoritePair?) {
+        popup.removeAllItems()
         if pairs.isEmpty {
-            differencePopup.addItem(withTitle: "Add a pair first")
-            differencePopup.lastItem?.tag = -1
-            differencePopup.lastItem?.isEnabled = false
+            popup.addItem(withTitle: "Add a pair first")
+            popup.lastItem?.tag = -1
+            popup.lastItem?.isEnabled = false
             return
         }
-        differencePopup.addItem(withTitle: "None")
-        differencePopup.lastItem?.tag = -1
+        popup.addItem(withTitle: "None")
+        popup.lastItem?.tag = -1
         for (index, pair) in pairs.enumerated() {
             let title = pair.label.trimmingCharacters(in: .whitespacesAndNewlines)
-            differencePopup.addItem(withTitle: title.isEmpty ? "(untitled)" : title)
-            differencePopup.lastItem?.tag = index
+            popup.addItem(withTitle: title.isEmpty ? "(untitled)" : title)
+            popup.lastItem?.tag = index
         }
-        if let current = config?.differencePair, let index = pairs.firstIndex(of: current) {
-            differencePopup.selectItem(withTag: index)
+        if let current, let index = pairs.firstIndex(of: current) {
+            popup.selectItem(withTag: index)
         }
     }
 
-    private func selectedPair() -> FavoritePair? {
-        guard let item = differencePopup.selectedItem, pairs.indices.contains(item.tag) else { return nil }
+    private func selectedPair(in popup: NSPopUpButton) -> FavoritePair? {
+        guard let item = popup.selectedItem, pairs.indices.contains(item.tag) else { return nil }
         return pairs[item.tag]
     }
 }

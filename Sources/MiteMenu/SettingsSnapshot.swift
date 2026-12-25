@@ -40,7 +40,7 @@ enum SettingsSnapshot {
         let app = NSApplication.shared
         app.setActivationPolicy(.accessory)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let sample = AppConfig(account: "demo", pairs: samplePairs, roundUpMinutes: 15, standardMinutes: 480, differenceProjectId: 101, differenceServiceId: 11)
+        let sample = AppConfig(account: "demo", pairs: samplePairs, roundUpMinutes: 15, standardMinutes: 480, differenceProjectId: 101, differenceServiceId: 11, timesProjectId: 102, timesServiceId: 10)
         let scenarios = [
             Scenario(name: "", config: sample, catalog: true, tabs: SettingsTab.allCases),
             Scenario(name: "-empty", config: AppConfig(account: "demo", pairs: []), catalog: true, tabs: [.pairs]),
@@ -48,7 +48,7 @@ enum SettingsSnapshot {
             Scenario(name: "-add", config: sample, catalog: true, tabs: [.pairs], popover: true),
             Scenario(
                 name: "-readme",
-                config: AppConfig(account: "demo", pairs: readmePairs, roundUpMinutes: 15, standardMinutes: 480, differenceProjectId: 103, differenceServiceId: 12),
+                config: AppConfig(account: "demo", pairs: readmePairs, roundUpMinutes: 15, standardMinutes: 480, differenceProjectId: 103, differenceServiceId: 12, timesProjectId: 103, timesServiceId: 12),
                 catalog: true,
                 tabs: [.pairs, .workingTime]
             ),

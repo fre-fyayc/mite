@@ -1,5 +1,9 @@
 # What's new
 
+## Unreleased
+
+**Start, breaks, and end in mite.** Choose a pair under **Save the times to** in Settings → Working Time, and each day gets one entry with 0 minutes and a note such as `08:12–17:03, Pause 12:05–12:40`. Handy for copying your day into another system. The menu shows the times under the clock. Without a network they are kept and sent later.
+
 ## 0.7
 
 **Settings, rebuilt.** Settings has four tabs: General, Connection, Pairs, and Working Time. Changes save as you make them. In **Pairs**, rename, drag to reorder, remove, and add pairs, each with Edit > Undo. No more editing the config file by hand.

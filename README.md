@@ -32,6 +32,7 @@ worked but did not put on a project, so your hours in mite match your day.
 | ⏱ **Project timer** | One click starts a mite entry. Switching pairs pauses the last one. Finish rounds it up to 15 minutes. |
 | 🕘 **Working time** | Start, pause, and stop your day. The menu bar shows it, such as `7:05`, and turns red past your daily hours. |
 | ➕ **The difference** | Day longer than your bookings? Add the gap to a pair you choose, in exact minutes. |
+| 📝 **Start and end times** | Saves the start, breaks, and end of each day in mite, ready to copy into another system. |
 | ⌨️ **Keyboard** | **⌃⌥M** opens the menu from any app. **1** to **9** start your first nine pairs. |
 
 Your API key stays in the macOS Keychain. mite menu talks only to your own mite account.
@@ -64,11 +65,11 @@ Add one for each thing you book often. Drag to reorder: the first nine get the k
 </picture>
 
 **3. Set your day.** In the **Working Time** tab, enter your **Daily hours**, such as `8`, and choose which pair
-receives the difference.
+receives the difference. If you also need your start and end times, choose a pair under **Save the times to**.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/settings-working-time-dark.png">
-  <img src="docs/images/settings-working-time-light.png" width="520" alt="The Working Time tab of Settings: Daily hours 8, Add the difference to Internal — Meetings, the lunch break switch, and the morning reminder">
+  <img src="docs/images/settings-working-time-light.png" width="520" alt="The Working Time tab of Settings: Daily hours 8, Add the difference to and Save the times to Internal — Meetings, the lunch break switch, and the morning reminder">
 </picture>
 
 **4. Optional:** in the **General** tab, turn on **Open mite menu at login**.
@@ -140,6 +141,21 @@ The minutes are exact and carry the note `Working time`. Adding again on the sam
 </details>
 
 <details>
+<summary><b>Saving start, breaks, and end</b></summary>
+
+Need the times of your day for another system? Choose a pair under **Save the times to** in
+**Settings → Working Time**. Each day then gets one entry with 0 minutes, and its note holds the times:
+`08:12–17:03, Pause 12:05–12:40`.
+
+- The entry appears when you start working time and changes when you pause, resume, or stop.
+- Without a network the times are kept and sent later. The menu says *not saved in mite yet*.
+- Only breaks you take with **Pause Working Time** are listed. The automatic lunch break has no clock time.
+- To correct a day, edit the note in mite after you stop. A day you have stopped is not written again.
+- Another pair applies from the next new entry. An existing one stays where it is.
+
+</details>
+
+<details>
 <summary><b>Lunch break</b></summary>
 
 Turn on **Deduct a 30-minute lunch break after 6 hours** in **Settings → Working Time**. Each day past 6 hours then
@@ -168,6 +184,7 @@ the reminder off in **Settings → Working Time**.
 - **API key:** the macOS Keychain.
 - **Pairs and settings:** `~/.config/mite-menu/config.json`. **Show Config File in Finder** in the Pairs tab opens
   it. You can edit it by hand; the format is in [Development](docs/DEVELOPMENT.md#the-config-file).
+- **Start, breaks, and end:** the last 14 days in `times.json` next to it, if you save the times to mite.
 - **Time entries:** only in mite. Removing a pair never touches its entries.
 
 </details>

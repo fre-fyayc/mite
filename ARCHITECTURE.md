@@ -20,6 +20,7 @@ NotePrompt.swift            note dialog
         │
         ▼
 WorkdayDifference.swift     DayEntries, WorkdayDifference: unbooked time from plain values
+WorkTimes.swift             the day's start, breaks, and end as a note; TimesLog: which days mite has
 StatusText.swift            the menu-bar text: h:mm, overtime amount
 PairList.swift              move, remove, and rename on the list of pairs
 Workday.swift               Workday clock value, WorkdayMath rules, WorkdayFile, WorkdayStore
@@ -40,6 +41,8 @@ change to them.
 - **One path for changes to mite.** Every action that changes the project timer runs through
   `AppController.performTrackingChange`. It sets the busy state, runs the change, reloads today's entries (or an
   earlier day's, for the difference), shows the timer the change returns, and handles errors.
+- **The times go their own way.** `AppController.syncTimes` writes the times entry. It never touches the project timer,
+  runs quietly, and retries on the 30-second poll until `TimesLog` has no unsent day.
 - **Epochs guard async results.** `trackerEpoch`, `todayEpoch`, and `pastEpoch` count requests. A result whose epoch
   is stale is dropped.
 - **Loaded lists know their day.** `DayEntries` holds the entries, the day they belong to, and the loading state.
@@ -54,6 +57,7 @@ pairs in `<folder>/config-*` (via `FavoritesStore.directoryOverride`), never the
 
 - `~/.config/mite-menu/config.json` (`FavoritesStore`): account, pairs, settings.
 - `workday.json` next to it (`WorkdayStore`): the working-time clock, written atomically.
+- `times.json` next to it (`TimesLogStore`): the last 14 days' times, their mite entry, and what mite has.
 - Keychain: the API key.
 - `UserDefaults`: first log-on of the day and the morning reminder's handled day.
 
